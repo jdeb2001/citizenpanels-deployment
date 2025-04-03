@@ -1,34 +1,38 @@
 #!/bin/bash
 
-PROJECT_ID=$(gcloud config get-value project)µ
+PROJECT_ID=$(gcloud config get-value project)
 # kijk na dat deze zone klopt
 ZONE='europe-west1-b'
-REGION='europe-west1-b'
+REGION='europe-west1'
 VM_NAME='dotnet-vm'
 MACHINE_TYPE='e2-micro'
 IMAGE_TYPE='debian-12'
 IMAGE_PROJECT='debian-cloud'
 SQL_INSTANCE_NAME='dotnet-postgres'
 DATABASE_NAME='BurgerPanels'
+#TODO: goedkope tier naam?
+TIER="db-f1-micro"
 
 install_google_cloud() {
     if ! command -v gcloud init 2>&1 >/dev/null
     then
         echo "Google Cloud SDK not found. Installing now."
+        # TODO: Google Cloud SDK install
     fi
 }
-
-startup
 
 echo "Starting deployment..."
 
 create_vms() {
+    echo "Creating Compute Instance VMs and linking startup.sh..."
     gcloud compute instances create "$VM_NAME" \
     --zone "$ZONE" \
     --machine-type "$MACHINE_TYPE" \
-    --image-family "$IMAGE_FAMILY" \
+    --image-family "$IMAGE_TYPE" \
+    --image-project "$IMAGE_PROJECT" \
     --tags http-server,https-server \
-    --metadata-from-file startup-script=startup.sh
+    --metadata-from-file startup-script=startup.sh \
+    --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com
     
     gcloud compute firewall-rules create allow-http-https \
     --allow tcp:80,tcp:443 \
@@ -42,8 +46,18 @@ create_database() {
     echo "Creating Cloud SQL Postgres instance."
     gcloud sql instances create "$SQL_INSTANCE_NAME" \
     --database-version=POSTGRES_16 \
-    --region "$REGION"
+    --region "$REGION" \
+    --tier="$TIER"
+
+    SQL_IP=$(gcloud sql instances describe "$SQL_INSTANCE_NAME" --format="value(ipAddresses[0].ipAddress)")
+    echo "Cloud SQL IP: $SQL_IP"
+
+    # TODO: Cloud SQL IP linken aan startup script... op een of andere manier
+
+    echo "Creating database in instance $SQL_INSTANCE_NAME..."
+    gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
 }
+#TODO: Google Cloud VM en SQL instance op private network zetten
 
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 
@@ -51,3 +65,4 @@ install_google_cloud
 create_vms
 create_database
 
+echo "Deployment voltooid!"

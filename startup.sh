@@ -3,6 +3,9 @@ set -x
 exec > /var/log/startup-script.log 2>&1
 echo "Startup script initiated at $(date)"
 
+# 0) set HOME variable as /root
+export HOME=/root
+
 # 1)
 echo "Updating packages and installing necessary tools..."
 sudo apt-get update
@@ -15,7 +18,7 @@ sudo install -o root -g root -m 644 microsoft.gpg /etc/apt/trusted.gpg.d/microso
 rm microsoft.gpg
 echo "deb [arch=amd64] https://packages.microsoft.com/repos/microsoft-debian-bookworm-prod bookworm main" | sudo tee /etc/apt/sources.list.d/microsoft-prod.list
 sudo apt-get update
-sudo apt-get install -y aspnetcore-runtime-8.0
+sudo apt-get install -y aspnetcore-runtime-8.0 dotnet-sdk-8.0
 
 # 3)
 echo "Configureren van iptables..."
@@ -23,16 +26,18 @@ sudo iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-port 5000
 sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-port 5001
 
 # 4)
-# TODO: hoe zouden we ervoor kunnen zorgen dat de GitLab serivce account die al op google cloud staat hierin gebruikt wordt zodat we de repo kunnen clonen?
-echo "Configuring SSH for GitLab access..."
-chmod 600 /home/$USER/.ssh/id_rsa
-ssh-keyscan gitlab.com >> /home/$USER/.ssh/known_hosts
+echo "Ophalen van deploy token uit metadata service..."
+# is het wel secure dat hier gebruik gemaakt wordt van http? lijkt me niet super veilig...
+# voorlopig houden om na te vragen
+DEPLOY_USER=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-user)
+DEPLOY_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-token)
+echo "Nodige gegevens zijn verzameld."
 
 # 5)
 echo "Cloning Git repository..."
-REPO_SSH_URL="git@gitlab.com:kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
-CLONE_DIR="/home/$USER/dotnet"
-git clone "$REPO_SSH_URL" "$CLONE_DIR"
+REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
+CLONE_DIR="/home/$(whoami)/dotnet"
+git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
 
 # 6)
 echo "Building the .NET application..."
@@ -41,7 +46,7 @@ dotnet publish --configuration Release
 
 # 7)
 echo "Starten van de .NET applicatie..."
-cd "$CLONE_DIR/bin/Release/net8.0/publish/UI-MVC"
+cd "$CLONE_DIR/UI-MVC/bin/Release/net8.0"
 #TODO: HTTPS voorzien vanuit Kestrel mogelijks of andere oplossing voor HTTPS?
 dotnet UI-MVC.dll --urls "http://0.0.0.0:5000"
 echo "Startup script voltooid"

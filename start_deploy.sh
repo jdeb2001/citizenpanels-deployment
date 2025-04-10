@@ -10,6 +10,9 @@ IMAGE_TYPE='debian-12'
 IMAGE_PROJECT='debian-cloud'
 SQL_INSTANCE_NAME='dotnet-postgres'
 DATABASE_NAME='BurgerPanels'
+# retriedve deploy token secrets from secret manager
+DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
+DEPLOY_TOKEN=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_TOKEN")
 #TODO: goedkope tier naam?
 TIER="db-f1-micro"
 
@@ -32,6 +35,7 @@ create_vms() {
     --image-project "$IMAGE_PROJECT" \
     --tags http-server,https-server \
     --metadata-from-file startup-script=startup.sh \
+    --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}" \
     --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com
     
     gcloud compute firewall-rules create allow-http-https \
@@ -47,7 +51,8 @@ create_database() {
     gcloud sql instances create "$SQL_INSTANCE_NAME" \
     --database-version=POSTGRES_16 \
     --region "$REGION" \
-    --tier="$TIER"
+    --tier="$TIER" \
+    --availability-type=
 
     SQL_IP=$(gcloud sql instances describe "$SQL_INSTANCE_NAME" --format="value(ipAddresses[0].ipAddress)")
     echo "Cloud SQL IP: $SQL_IP"

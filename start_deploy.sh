@@ -27,7 +27,7 @@ install_google_cloud() {
 echo "Starting deployment..."
 
 create_vms() {
-    echo "Creating Compute Instance VMs and linking startup.sh..."
+    echo "Creating Compute Instance VM and linking startup.sh..."
     gcloud compute instances create "$VM_NAME" \
     --zone "$ZONE" \
     --machine-type "$MACHINE_TYPE" \
@@ -46,13 +46,78 @@ create_vms() {
     --quiet
 }
 
+create_instance_template() {
+    echo "Creating VM instance template for Managed Instance Group..."
+    gcloud compute instance-templates create vm-instance \
+        --machine-type=e2-micro \
+        --image-family=debian-12 \
+        --image-project=debian-cloud \
+        --metadata-from-file startup-script=startup.sh \
+        --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN}" \
+        --tags=webserver
+}
+
+create_managed_instance_group() {
+    echo "Creating managed instance group."
+    gcloud compute instance-groups managed create group \
+        --base-instance-name=dotnet-group \
+        --size=3 \
+        --template=vm-instance \
+        --zone=europe-west1-b
+    echo "Configuring autoscaling..."
+    gcloud compute instance-groups managed set-autoscaling group \
+        --zone=europe-west1-b \
+        --max-num-replicas=5 \
+        --target-cpu-utilization=0.6
+}
+
+create_health_check() {
+    echo "Creating health check for VMs"
+    gcloud compute health-checks create http lb-health-check \
+        --request-path="/" \
+        --port=5000
+    gcloud compute instance-groups managed set-named-ports group \
+        --named-ports=http:5000 \
+        --zone=europe-west1-b
+}
+
+create_backend() {
+    # backend in deze betekenis = de service die ervoor gaat zorgen hoe inkomend verkeer gerouteert zal worden naar de verschillende VM instances die we opstarten
+    echo "Creating backend service"
+    gcloud compute backend-services create backend-service \
+        --protocol=HTTP \
+        --health-checks=lb-health-check \
+        --port-name=http \
+        --global
+
+    gcloud compute backend-services add-backend backend-service \
+        --instance-group=group \
+        --instance-group-zone=europe-west1-b \
+        --global
+
+    gcloud compute url-maps create url-map \
+        --default-service=backend-service
+}
+
+create_http_proxy() {
+    echo "Creating HTTP proxy..."
+    gcloud compute target-http-proxies create http-proxy \
+        --url-map=url-map
+
+    gcloud compute forwarding-rules create forwarding-rule \
+        --global \
+        --target-http-proxy=http-proxy \
+        --ports=80
+}
+
+
 create_database() {
     echo "Creating Cloud SQL Postgres instance."
     gcloud sql instances create "$SQL_INSTANCE_NAME" \
     --database-version=POSTGRES_16 \
     --region "$REGION" \
     --tier="$TIER" \
-    --availability-type=
+    --availability-type=ZONAL
 
     SQL_IP=$(gcloud sql instances describe "$SQL_INSTANCE_NAME" --format="value(ipAddresses[0].ipAddress)")
     echo "Cloud SQL IP: $SQL_IP"
@@ -67,7 +132,14 @@ create_database() {
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 
 install_google_cloud
-create_vms
 create_database
+create_instance_template
+create_managed_instance_group
+create_health_check
+create_backend
+create_http_proxy
+
+# voor standalone VM testing:
+# create_vms
 
 echo "Deployment voltooid!"

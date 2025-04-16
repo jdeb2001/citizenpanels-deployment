@@ -19,10 +19,14 @@ HEALTH_CHECK_NAME="lb-check"
 # DB Config
 DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
+CERTIFICATE_NAME="noname-ssl-certificate"
+ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
 
+INSTANCE_GROUP_NAME="instance-group"
+
 # Storage config
-BUCKET_NAME="noname-bucket"
+BUCKET_NAME="kdg-noname-11-bucket"
 
 # TODO: deze functie gebruiken om betere error afhandeling te kunnen implementeren (important voor production readiness)
 check_resource_exists() {
@@ -55,6 +59,11 @@ check_resource_exists() {
     fi
 }
 
+handle_error() {
+    echo "Error: $1"
+    exit 1
+}
+
 install_google_cloud() {
     if ! which gcloud > /dev/null
     then
@@ -71,6 +80,7 @@ install_google_cloud() {
 }
 
 enable_apis() {
+    echo "Enabling necessary APIs in Google Cloud project..."
     gcloud services enable sqladmin.googleapis.com
 	gcloud services enable compute.googleapis.com
 	gcloud services enable dns.googleapis.com
@@ -96,49 +106,75 @@ create_vms() {
     --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}" \
     --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com
     
-    gcloud compute firewall-rules create allow-http-https \
-    --allow tcp:80,tcp:443 \
-    --target-tags http-server,https-server \
-    --direction INGRESS \
-    --priority 1000 \
-    --quiet
+    
 }
 
 create_instance_template() {
     echo "Creating VM instance template for Managed Instance Group..."
     gcloud compute instance-templates create vm-instance \
-        --machine-type=e2-micro \
-        --image-family=debian-12 \
-        --image-project=debian-cloud \
+        --machine-type=$MACHINE_TYPE \
+        --image-family=$IMAGE_TYPE \
+        --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
         --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN}" \
-        --tags=webserver
+        --tags=webserver || handle_error "Failed to create instance template."
 }
 
 create_managed_instance_group() {
     echo "Creating managed instance group."
-    gcloud compute instance-groups managed create group \
+    gcloud compute instance-groups managed create $INSTANCE_GROUP_NAME \
         --base-instance-name=dotnet-group \
         --size=3 \
         --template=vm-instance \
         --zone=europe-west1-b
+    
+}
+
+configure_http_https_firewall_rule() {
+    echo "Creating HTTP/HTTPS firewall rule..."
+    gcloud compute firewall-rules create allow-http-https \
+    --allow tcp:80,tcp:443 \
+    --target-tags http-server,https-server \
+    --direction INGRESS \
+    --priority 1000 \
+    --description="Allow HTTP/HTTPS traffic for the .NET web application." \
+    --source-ranges=0.0.0.0/0
+}
+
+configure_autoscaling() {
     echo "Configuring autoscaling..."
-    gcloud compute instance-groups managed set-autoscaling group \
-        --zone=europe-west1-b \
+    gcloud compute instance-groups managed set-autoscaling $INSTANCE_GROUP_NAME \
+        --zone=$ZONE \
         --max-num-replicas=5 \
         --target-cpu-utilization=0.6
 }
 
 create_bucket() {
-    if gcloud storage buckets list --project=$PROJECT_ID | grep -q $BUCKET_NAME; then
+    if gcloud storage buckets list --project="$PROJECT_ID" | grep -q $BUCKET_NAME; then
         echo "Bucket $BUCKET_NAME already exists. Skipping..."
     else
         echo "Creating bucket..."
         gcloud storage buckets create gs://$BUCKET_NAME \
-            --project=$PROJECT_ID
+            --project="$PROJECT_ID"
     fi
 
     # moet er hier nog iets anders gedaan worden voorlopig?
+}
+
+create_ssl_certificate() {
+    echo "Creating SSL certificate for HTTPS..."
+    openssl genrsa -out ./LB_PRIVATE_KEY 2048 || handle_error "Failed to generate private key"
+    openssl req -new -key ./LB_PRIVATE_KEY -out ./LB_CSR --subj "/C=BE/CN=$ADDRESS" || handle_error "Failed to generate CSR"
+    openssl x509 -req -signkey ./LB_PRIVATE_KEY -in ./LB_CSR -out ./LB_CERT -days 10 || handle_error "Failed to generate certificate"
+
+    gcloud compute ssl-certificates create "$CERTIFICATE_NAME"\
+        --certificate=./LB_CERT \
+        --private-key=./LB_PRIVATE_KEY \
+        --global || handle_error "Failed to create SSL certificate"
+
+    rm -rf ./LB_PRIVATE_KEY ./LB_CSR ./LB_CERT
+
+    export CERTIFICATE_NAME=$CERTIFICATE_NAME
 }
 
 
@@ -147,10 +183,14 @@ create_health_check() {
     gcloud compute health-checks create http lb-health-check \
         --request-path="/" \
         --port=5000
-    gcloud compute instance-groups managed set-named-ports group \
+        # TODO: check dat deze poort zeker klopt
+}
+
+set_named_port() {
+    echo "Configuring ports..."
+    gcloud compute instance-groups managed set-named-ports $INSTANCE_GROUP_NAME \
         --named-ports=http:5000 \
         --zone=europe-west1-b
-        # TODO: check dat deze poort zeker klopt
 }
 
 create_backend() {
@@ -163,7 +203,7 @@ create_backend() {
         --global
 
     gcloud compute backend-services add-backend backend-service \
-        --instance-group=group \
+        --instance-group=$INSTANCE_GROUP_NAME \
         --instance-group-zone=europe-west1-b \
         --global
 
@@ -204,11 +244,19 @@ create_database() {
 
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 echo "Starting deployment..."
+
+
 install_google_cloud
+enable_apis
+create_bucket
 create_database
 create_instance_template
 create_managed_instance_group
+configure_autoscaling
+configure_http_https_firewall_rule
+create_ssl_certificate
 create_health_check
+set_named_port
 create_backend
 create_http_proxy
 

@@ -3,6 +3,8 @@ set -x
 exec > /var/log/startup-script.log 2>&1
 echo "Startup script initiated at $(date)"
 
+#TODO: moeten log messages in onze scripts in het Engels of in het Nederlands verwerkt worden?
+
 # 0) set HOME variable as /root
 export HOME=/root
 
@@ -31,6 +33,11 @@ echo "Ophalen van deploy token uit metadata service..."
 # voorlopig houden om na te vragen
 DEPLOY_USER=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-user)
 DEPLOY_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-token)
+echo "Ophalen van Cloud SQL IP adres uit metadata..."
+# TODO: appsettings.json file aanpassen via command line
+SQL_IP=$(curl -s -H "Metadata-Flavor: Google" \
+    http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip)
+echo "Cloud SQL IP retrieved from metadata: $SQL_IP"
 echo "Nodige gegevens zijn verzameld."
 
 # 5)
@@ -40,6 +47,8 @@ CLONE_DIR="/home/$(whoami)/dotnet"
 git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
 
 # 6)
+echo "Modifying appsettings.json connection string..."
+
 echo "Building the .NET application..."
 cd "$CLONE_DIR"
 dotnet publish --configuration Release

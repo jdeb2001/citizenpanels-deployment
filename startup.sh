@@ -37,7 +37,12 @@ echo "Ophalen van Cloud SQL IP adres uit metadata..."
 # TODO: appsettings.json file aanpassen via command line
 SQL_IP=$(curl -s -H "Metadata-Flavor: Google" \
     http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip)
+export ConnectionStrings__BurgerPanelDbContextConnection="Host=${SQL_IP};Database=BurgerPanels;Port=5432;Username=postgres;Password=1234"
 echo "Cloud SQL IP retrieved from metadata: $SQL_IP"
+echo ">>> Raw metadata/sql-ip: <<<"
+curl -v -H "Metadata-Flavor: Google" \
+     http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip || true
+echo ">>> Derived SQL_IP variable: [$SQL_IP]"
 echo "Nodige gegevens zijn verzameld."
 
 # 5)
@@ -45,6 +50,9 @@ echo "Cloning Git repository..."
 REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
 CLONE_DIR="/home/$(whoami)/dotnet"
 git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
+
+# TODO: eigenlijk is het veel beter om dit building proces naar een CI pipeline te converteren zodat deploy time VEEEEEL sneller zou kunnen gaan
+# op een halve core een hele dotnet applicatie bouwen is echt niet te doen...
 
 # 6)
 echo "Modifying appsettings.json connection string..."

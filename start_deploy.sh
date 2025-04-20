@@ -1,32 +1,5 @@
 #!/bin/bash
-# TODO: configuratie afsplitsen naar aparte config.sh file
-PROJECT_ID=$(gcloud config get-value project)
-ZONE='europe-west1-b'
-REGION='europe-west1'
-VM_NAME='dotnet-vm'
-MACHINE_TYPE='e2-micro'
-IMAGE_TYPE='debian-12'
-IMAGE_PROJECT='debian-cloud'
-SQL_INSTANCE_NAME='dotnet-postgres'
-
-# retrieve deploy token secrets from secret manager
-DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
-DEPLOY_TOKEN=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_TOKEN")
-
-# Health Check Config
-HEALTH_CHECK_NAME="lb-check"
-
-# DB Config
-DATABASE_NAME='BurgerPanels'
-DB_TIER="db-f1-micro"
-CERTIFICATE_NAME="noname-ssl-certificate"
-ADDRESS="citizenpanel.site"
-STORAGE_TYPE="SSD"
-
-INSTANCE_GROUP_NAME="instance-group"
-
-# Storage config
-BUCKET_NAME="kdg-noname-11-bucket"
+source ./config.sh
 
 # TODO: deze functie gebruiken om betere error afhandeling te kunnen implementeren (important voor production readiness)
 check_resource_exists() {
@@ -103,7 +76,7 @@ create_vms() {
     --image-project "$IMAGE_PROJECT" \
     --tags http-server,https-server \
     --metadata-from-file startup-script=startup.sh \
-    --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}" \
+    --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}"\
     --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com
     
     
@@ -116,7 +89,7 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
-        --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN}" \
+        --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN},sql-ip=${SQL_IP}"  \
         --tags=webserver || handle_error "Failed to create instance template."
 }
 
@@ -134,11 +107,20 @@ configure_http_https_firewall_rule() {
     echo "Creating HTTP/HTTPS firewall rule..."
     gcloud compute firewall-rules create allow-http-https \
     --allow tcp:80,tcp:443 \
-    --target-tags http-server,https-server \
+    --target-tags webserver \
     --direction INGRESS \
     --priority 1000 \
     --description="Allow HTTP/HTTPS traffic for the .NET web application." \
     --source-ranges=0.0.0.0/0
+
+    # one-time only
+    gcloud compute firewall-rules create allow-hc-5000 \
+        --direction=INGRESS \
+        --action=ALLOW \
+        --rules tcp:5000 \
+        --source-ranges=35.191.0.0/16,130.211.0.0/22 \
+        --target-tags=webserver
+
 }
 
 configure_autoscaling() {
@@ -218,10 +200,39 @@ create_http_proxy() {
 
     gcloud compute forwarding-rules create forwarding-rule \
         --global \
+        --address=lb-ip \
         --target-http-proxy=http-proxy \
         --ports=80
 
-    # TODO: forwarding rules verder uitwerken
+}
+
+create_reserved_ip() {
+    echo "Creating reserved IP..."
+    gcloud compute addresses create lb-ip \
+        --global \
+        --project="$PROJECT_ID"
+}
+
+create_https_proxy() {
+    echo "Creating HTTPS proxy..."
+    gcloud compute target-https-proxies create https-proxy \
+        --url-map=url-map \
+        --ssl-certificates="$CERTIFICATE_NAME" \
+        --global
+}
+
+configure_https_forwarding_rule() {
+    echo "Creating HTTPS forwarding rule..."
+    gcloud compute forwarding-rules create https-forwarding-rule \
+     --global \
+     --address=lb-ip \
+     --target-https-proxy=https-proxy \
+     --ports=443
+
+     LB_IP=$(gcloud compute forwarding-rules describe https-forwarding-rule \
+         --global --format="value(IPAddress)")
+echo "🔗  Your public Load‑Balancer IP is: $LB_IP"
+
 }
 
 
@@ -240,7 +251,7 @@ create_database() {
     echo "Creating database in instance $SQL_INSTANCE_NAME..."
     gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
 }
-#TODO: Google Cloud VM en SQL instance op private network zettSen
+#TODO: Google Cloud VM en SQL instance op private network zetten
 
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 echo "Starting deployment..."
@@ -254,11 +265,14 @@ create_instance_template
 create_managed_instance_group
 configure_autoscaling
 configure_http_https_firewall_rule
+create_reserved_ip
 create_ssl_certificate
 create_health_check
 set_named_port
 create_backend
 create_http_proxy
+create_https_proxy
+configure_https_forwarding_rule
 
 # voor standalone VM testing:
 # create_vms

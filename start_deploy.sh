@@ -320,7 +320,6 @@ echo "Cloud SQL private IP: $SQL_IP"
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 echo "Starting deployment..."
 
-
 install_google_cloud
 enable_apis
 setup_private_ip_peering

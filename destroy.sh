@@ -27,6 +27,10 @@ BUCKET_NAME='kdg-noname-11-bucket'
 # Database
 SQL_INSTANCE_NAME='dotnet-postgres'
 
+# Private‑IP peering
+PEERING_SERVICE='servicenetworking.googleapis.com'
+PEERING_RANGE='google-managed-services-default'
+
 echo "Starting destruction of resources..."
 
 # 1) Tear down front‑end listeners
@@ -79,5 +83,16 @@ gcloud storage buckets delete "gs://$BUCKET_NAME" --quiet || echo "Skipping buck
 # 9) Database
 echo "Deleting Cloud SQL instance: $SQL_INSTANCE_NAME"
 gcloud sql instances delete "$SQL_INSTANCE_NAME" --quiet || echo "Skipping Cloud SQL instance $SQL_INSTANCE_NAME, not found."
+
+# 10) Tear down Private‑IP peering
+echo "Deleting Private Service Connect peering"
+gcloud services vpc-peerings delete \
+  --service=servicenetworking.googleapis.com \
+  --network="$NETWORK" \
+  --quiet || echo "  > peering not found or already removed"
+
+echo "Deleting reserved peering range"
+gcloud compute addresses delete "google-managed-services-default" --global --quiet \
+  || echo "  > reserved range not found, skipping"
 
 echo "Resource destruction completed."

@@ -4,10 +4,11 @@ PROJECT_ID=$(gcloud config get-value project)
 ZONE='europe-west1-b'
 REGION='europe-west1'
 VM_NAME='dotnet-vm'
-MACHINE_TYPE='e2-micro'
+MACHINE_TYPE='e2-medium'
 IMAGE_TYPE='debian-12'
 IMAGE_PROJECT='debian-cloud'
 SQL_INSTANCE_NAME='dotnet-postgres'
+NETWORK='default'
 
 # retrieve deploy token secrets from secret manager
 DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")

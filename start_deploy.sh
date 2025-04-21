@@ -55,6 +55,7 @@ install_google_cloud() {
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
     gcloud services enable sqladmin.googleapis.com
+    gcloud services enable servicenetworking.googleapis.com
 	gcloud services enable compute.googleapis.com
 	gcloud services enable dns.googleapis.com
 	gcloud services enable cloudresourcemanager.googleapis.com
@@ -65,6 +66,59 @@ enable_apis() {
 	gcloud services enable secretmanager.googleapis.com
 }
 
+setup_private_ip_peering() {
+    local NETWORK="${NETWORK:-default}"
+    local SERVICE="servicenetworking.googleapis.com"
+    local RANGE_NAME="google-managed-services-default"
+    local CIDR="10.10.0.0/24"
+
+    echo "Checking for existing VPC peering to $SERVICE on network $NETWORK…"
+    # list only the peering name(s) for this network
+    existing_peering=$(gcloud services vpc-peerings list \
+      --network="$NETWORK" \
+      --format="value(peering)" 2>/dev/null || true)
+
+    if echo "$existing_peering" | grep -q "^servicenetworking-googleapis-com\$"; then
+      echo "➡️  Peering already exists (servicenetworking-googleapis-com)."
+      echo "    Ensuring reserved range $RANGE_NAME exists…"
+      if ! gcloud compute addresses describe "$RANGE_NAME" --global &>/dev/null; then
+        gcloud compute addresses create "$RANGE_NAME" \
+          --global \
+          --purpose=VPC_PEERING \
+          --addresses="${CIDR%%/*}" \
+          --prefix-length="${CIDR##*/}" \
+          --network="$NETWORK"
+      fi
+
+      echo "➡️  Updating peering to add range $RANGE_NAME…"
+      gcloud services vpc-peerings update \
+        --service="$SERVICE" \
+        --network="$NETWORK" \
+        --add-ranges="$RANGE_NAME"
+
+    else
+      echo "➡️  No existing peering found."
+      echo "    Creating reserved range $CIDR as $RANGE_NAME…"
+      gcloud compute addresses create "$RANGE_NAME" \
+        --global \
+        --purpose=VPC_PEERING \
+        --addresses="${CIDR%%/*}" \
+        --prefix-length="${CIDR##*/}" \
+        --network="$NETWORK"
+
+      echo "➡️  Connecting $SERVICE to $NETWORK using range $RANGE_NAME…"
+      gcloud services vpc-peerings connect \
+        --service="$SERVICE" \
+        --network="$NETWORK" \
+        --ranges="$RANGE_NAME"
+    fi
+
+    echo "⟶ Final peering status:"
+    gcloud services vpc-peerings list --network="$NETWORK"
+}
+
+
+# TODO: Google Cloud-installatie naar apart script verhuizen?
 
 
 create_vms() {
@@ -243,10 +297,20 @@ create_database() {
     --region "$REGION" \
     --tier="$DB_TIER" \
     --project="$PROJECT_ID" \
-    --edition=ENTERPRISE
+    --edition=ENTERPRISE \
+    --network="$NETWORK" 
 
-    SQL_IP=$(gcloud sql instances describe "$SQL_INSTANCE_NAME" --format="value(ipAddresses[0].ipAddress)")
-    echo "Cloud SQL IP: $SQL_IP"
+    echo -n "Waiting for private IP … "
+until SQL_IP=$(
+         gcloud sql instances describe "$SQL_INSTANCE_NAME" \
+           --format='value(ipAddresses[2].ipAddress)'
+       ) && [[ -n "$SQL_IP" ]]; do
+  echo -n "."
+  sleep 5
+done
+echo " done."
+
+echo "Cloud SQL private IP: $SQL_IP"
 
     echo "Creating database in instance $SQL_INSTANCE_NAME..."
     gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
@@ -259,6 +323,7 @@ echo "Starting deployment..."
 
 install_google_cloud
 enable_apis
+setup_private_ip_peering
 create_bucket
 create_database
 create_instance_template

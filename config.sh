@@ -23,7 +23,6 @@ DB_TIER="db-f1-micro"
 CERTIFICATE_NAME="noname-ssl-certificate"
 ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
-DB_PASSWORD="S3cureP@ssw0rd"
 
 INSTANCE_GROUP_NAME="instance-group"
 

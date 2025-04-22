@@ -293,11 +293,11 @@ configure_https_forwarding_rule() {
 create_database() {
     echo "Creating Cloud SQL Postgres instance."
     gcloud projects add-iam-policy-binding $PROJECT_ID \
-        --member="user:assia.amghar@student.kdg.be" \
+        --member="user:jules.debbaut@student.kdg.be" \
         --role="roles/cloudsql.admin" \
         --quiet \
         --condition=None
-        
+
     gcloud sql instances create "$SQL_INSTANCE_NAME" \
     --database-version=POSTGRES_16 \
     --region "$REGION" \
@@ -323,7 +323,6 @@ echo "Cloud SQL private IP: $SQL_IP"
     echo "Creating database in instance $SQL_INSTANCE_NAME..."
     gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
 
-
     echo "Creating appuser on instance $SQL_INSTANCE_NAME..."
     DB_PASSWORD="$(openssl rand -base64 18)"
     gcloud sql users create appuser \
@@ -332,6 +331,7 @@ echo "Cloud SQL private IP: $SQL_IP"
     --password="${DB_PASSWORD}"
 }
 #TODO: Google Cloud VM en SQL instance op private network zetten
+
 #TODO: AI-implementatie in Google Cloud
 
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>

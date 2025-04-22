@@ -57,6 +57,7 @@ enable_apis() {
     gcloud services enable sqladmin.googleapis.com
     gcloud services enable servicenetworking.googleapis.com
 	gcloud services enable compute.googleapis.com
+    gcloud services enable aiplatform.googleapis.com
 	gcloud services enable dns.googleapis.com
 	gcloud services enable cloudresourcemanager.googleapis.com
 	gcloud services enable storage-api.googleapis.com
@@ -120,7 +121,7 @@ setup_private_ip_peering() {
 
 # TODO: Google Cloud-installatie naar apart script verhuizen?
 
-
+# voor standalone vms, functie die niet echt meer nodig is
 create_vms() {
     echo "Creating Compute Instance VM and linking startup.sh..."
     gcloud compute instances create "$VM_NAME" \
@@ -130,12 +131,11 @@ create_vms() {
     --image-project "$IMAGE_PROJECT" \
     --tags http-server,https-server \
     --metadata-from-file startup-script=startup.sh \
-    --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}"\
-    --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com
-    
-    
+    --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",project-id="${PROJECT_ID}",region="${REGION}",sql-instance-name="${SQL_INSTANCE_NAME}"\
+    --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com 
 }
 
+# voor meerdere VMs
 create_instance_template() {
     echo "Creating VM instance template for Managed Instance Group..."
     gcloud compute instance-templates create vm-instance \
@@ -143,7 +143,7 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
-        --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN},sql-ip=${SQL_IP}"  \
+        --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN},sql-ip=${SQL_IP},sql-password=${DB_PASSWORD}"  \
         --tags=webserver || handle_error "Failed to create instance template."
 }
 
@@ -153,8 +153,7 @@ create_managed_instance_group() {
         --base-instance-name=dotnet-group \
         --size=3 \
         --template=vm-instance \
-        --zone=europe-west1-b
-    
+        --zone=europe-west1-b   
 }
 
 configure_http_https_firewall_rule() {
@@ -174,7 +173,6 @@ configure_http_https_firewall_rule() {
         --rules tcp:5000 \
         --source-ranges=35.191.0.0/16,130.211.0.0/22 \
         --target-tags=webserver
-
 }
 
 configure_autoscaling() {
@@ -213,7 +211,6 @@ create_ssl_certificate() {
     export CERTIFICATE_NAME=$CERTIFICATE_NAME
 }
 
-
 create_health_check() {
     echo "Creating health check for VMs"
     gcloud compute health-checks create http lb-health-check \
@@ -251,13 +248,16 @@ create_http_proxy() {
     echo "Creating HTTP proxy..."
     gcloud compute target-http-proxies create http-proxy \
         --url-map=url-map
+}
 
+# methodes rond HTTP gaan waarschijnlijk wegvallen, dit was vooral eerder voor testing
+configure_http_forwarding_rule() {
+    echo "Creating HTTP forwarding rule..."
     gcloud compute forwarding-rules create forwarding-rule \
         --global \
         --address=lb-ip \
         --target-http-proxy=http-proxy \
         --ports=80
-
 }
 
 create_reserved_ip() {
@@ -285,13 +285,19 @@ configure_https_forwarding_rule() {
 
      LB_IP=$(gcloud compute forwarding-rules describe https-forwarding-rule \
          --global --format="value(IPAddress)")
-echo "🔗  Your public Load‑Balancer IP is: $LB_IP"
+    echo "Your public Load‑Balancer IP is: $LB_IP"
 
 }
 
 
 create_database() {
     echo "Creating Cloud SQL Postgres instance."
+    gcloud projects add-iam-policy-binding $PROJECT_ID \
+        --member="user:assia.amghar@student.kdg.be" \
+        --role="roles/cloudsql.admin" \
+        --quiet \
+        --condition=None
+        
     gcloud sql instances create "$SQL_INSTANCE_NAME" \
     --database-version=POSTGRES_16 \
     --region "$REGION" \
@@ -300,7 +306,7 @@ create_database() {
     --edition=ENTERPRISE \
     --network="$NETWORK" 
 
-    echo -n "Waiting for private IP … "
+    echo -n "Waiting for private IP… "
 until SQL_IP=$(
          gcloud sql instances describe "$SQL_INSTANCE_NAME" \
            --format='value(ipAddresses[2].ipAddress)'
@@ -310,12 +316,23 @@ until SQL_IP=$(
 done
 echo " done."
 
+# TODO: nieuwe user zodat VMs hiermee kunnen inloggen
+
 echo "Cloud SQL private IP: $SQL_IP"
 
     echo "Creating database in instance $SQL_INSTANCE_NAME..."
     gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
+
+
+    echo "Creating appuser on instance $SQL_INSTANCE_NAME..."
+    DB_PASSWORD="$(openssl rand -base64 18)"
+    gcloud sql users create appuser \
+    --instance=my-sql-instance \
+    --host='%' \
+    --password="${DB_PASSWORD}"
 }
 #TODO: Google Cloud VM en SQL instance op private network zetten
+#TODO: AI-implementatie in Google Cloud
 
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 echo "Starting deployment..."
@@ -335,6 +352,7 @@ create_health_check
 set_named_port
 create_backend
 create_http_proxy
+configure_http_forwarding_rule
 create_https_proxy
 configure_https_forwarding_rule
 

@@ -222,7 +222,7 @@ create_health_check() {
 set_named_port() {
     echo "Configuring ports..."
     gcloud compute instance-groups managed set-named-ports $INSTANCE_GROUP_NAME \
-        --named-ports=http:5000 \
+        --named-ports=http:80 \
         --zone=europe-west1-b
 }
 
@@ -326,7 +326,7 @@ echo "Cloud SQL private IP: $SQL_IP"
     echo "Creating appuser on instance $SQL_INSTANCE_NAME..."
     DB_PASSWORD="$(openssl rand -base64 18)"
     gcloud sql users create appuser \
-    --instance=my-sql-instance \
+    --instance="$SQL_INSTANCE_NAME" \
     --host='%' \
     --password="${DB_PASSWORD}"
 }

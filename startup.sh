@@ -69,7 +69,11 @@ git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
 # op een halve core een hele dotnet applicatie bouwen is echt niet te doen...
 
 # 6)
-echo "Modifying appsettings.json connection string..."
+
+echo "Final adjustments before building..."
+cd $CLONE_DIR/UI-MVC/ClientApp
+ASPNETCORE_ENVIRONMENT="Development"
+mv Package.json package.json
 
 echo "Building the .NET application..."
 cd "$CLONE_DIR"

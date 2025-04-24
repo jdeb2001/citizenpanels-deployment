@@ -54,17 +54,18 @@ install_google_cloud() {
 
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
-    gcloud services enable sqladmin.googleapis.com
-    gcloud services enable servicenetworking.googleapis.com
-	gcloud services enable compute.googleapis.com
-    gcloud services enable aiplatform.googleapis.com
-	gcloud services enable dns.googleapis.com
-	gcloud services enable cloudresourcemanager.googleapis.com
-	gcloud services enable storage-api.googleapis.com
-	gcloud services enable storage-component.googleapis.com
-	gcloud services enable iam.googleapis.com
-	gcloud services enable redis.googleapis.com
-	gcloud services enable secretmanager.googleapis.com
+    gcloud services enable sqladmin.googleapis.com \
+    servicenetworking.googleapis.com \
+    compute.googleapis.com \
+    aiplatform.googleapis.com \
+	dns.googleapis.com \
+	cloudresourcemanager.googleapis.com \
+	storage-api.googleapis.com \
+    storage-component.googleapis.com \
+	iam.googleapis.com \
+	redis.googleapis.com \
+	secretmanager.googleapis.com \
+    --quiet
 }
 
 setup_private_ip_peering() {
@@ -402,14 +403,19 @@ echo "Starting deployment..."
 
 install_google_cloud
 enable_apis
-setup_private_ip_peering
-create_bucket
+setup_private_ip_peering &
+create_bucket &
+wait
 create_database
 create_instance_template
 create_managed_instance_group
-configure_autoscaling
-configure_http_https_firewall_rule
-create_reserved_ip
+configure_autoscaling &
+configure_http_https_firewall_rule &
+create_reserved_ip &
+create_ssl_certificate &
+wait
+
+
 ensure_dns_zone
 create_dns_a_record
 create_health_check
@@ -417,7 +423,7 @@ set_named_port
 create_backend
 create_http_proxy
 configure_http_forwarding_rule
-create_ssl_certificate
+
 # wait_for_cert
 create_https_proxy
 configure_https_forwarding_rule

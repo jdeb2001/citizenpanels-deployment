@@ -20,6 +20,8 @@ HEALTH_CHECK_NAME="lb-check"
 # DB Config
 DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
+
+# HTTPS config
 CERTIFICATE_NAME="noname-ssl-certificate"
 ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
@@ -29,3 +31,15 @@ INSTANCE_GROUP_NAME="instance-group"
 # Storage config
 BUCKET_NAME="kdg-noname-11-bucket"
 MEMBER="jules.debbaut@student.kdg.be"
+
+# DNS config
+DNS_NAME="citizenpanel.site."
+ZONE_NAME="citizenpanel-site-zone"
+DNS_ZONE_DESCRIPTION="Managed zone for $DNS_NAME"
+RECORD_SET="citizenpanel.site."
+TTL=300
+
+TIMEOUT=60
+
+# Load Balancer IP
+LB_IP_NAME="lb-ip"

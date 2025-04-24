@@ -81,7 +81,7 @@ dotnet publish --configuration Release
 
 # 7)
 echo "Starten van de .NET applicatie..."
-cd "$CLONE_DIR/UI-MVC/bin/Release/net8.0"
+cd "$CLONE_DIR/UI-MVC/bin/Release/net8.0/publish"
 #TODO: HTTPS voorzien vanuit Kestrel mogelijks of andere oplossing voor HTTPS?
 dotnet UI-MVC.dll --urls "http://0.0.0.0:5000"
 echo "Startup script voltooid"

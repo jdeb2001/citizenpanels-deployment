@@ -1,20 +1,29 @@
 #!/bin/bash
 set -e
 
+source ./config.sh
+
 # TODO: move to config.sh
 PROJECT_ID=$(gcloud config get-value project)
 ZONE='europe-west1-b'
 
 HTTPS_FORWARDING_RULE='https-forwarding-rule'
 HTTP_FORWARDING_RULE='forwarding-rule'
+
 HTTPS_PROXY='https-proxy'
 HTTP_PROXY='http-proxy'
+
 URL_MAP='url-map'
 BACKEND_SERVICE='backend-service'
+
 HEALTH_CHECK='lb-health-check'
-SSL_CERTIFICATE='noname-ssl-certificate'
+
+SSL_CERTIFICATE='managed-cert'
+
 RESERVED_IP='lb-ip'
+
 FIREWALL_RULE='allow-http-https'
+HC_FIREWALL_RULE='allow-hc-5000'
 
 INSTANCE_GROUP_NAME='instance-group'
 INSTANCE_TEMPLATE='vm-instance'
@@ -22,6 +31,8 @@ INSTANCE_TEMPLATE='vm-instance'
 BUCKET_NAME='kdg-noname-11-bucket'
 
 SQL_INSTANCE_NAME='dotnet-postgres'
+
+DNS_ZONE="$ZONE_NAME"
 
 
 PEERING_SERVICE='servicenetworking.googleapis.com'
@@ -68,7 +79,12 @@ delete_instance_group() {
 
 delete_firewall_rule() {
   echo "Deleting firewall rule: $FIREWALL_RULE"
-  gcloud compute firewall-rules delete "$FIREWALL_RULE" --quiet || echo "Skipping $FIREWALL_RULE, not found."
+  gcloud compute firewall-rules delete "$FIREWALL_RULE" \
+    --quiet || echo "Skipping $FIREWALL_RULE, not found."
+
+  echo "Deleting health check firewall rule: $HC_FIREWALL_RULE..."
+  gcloud compute firewall-rules delete "$HC_FIREWALL_RULE" \
+    --quiet || echo "$HC_FIREWALL_RULE not found, skipping"
 }
 
 delete_ssl_cert() {
@@ -103,6 +119,12 @@ delete_private_ip_peering() {
     || echo "  > reserved range not found, skipping"
 }
 
+delete_dns_zone() {
+  echo "Deleting Cloud DNS zone: $DNS_ZONE"
+  gcloud dns managed-zones delete "$DNS_ZONE" \
+    --quiet || echo "Skipping..."
+}
+
 echo "Starting destruction of resources..."
 delete_forwarding_rules
 delete_proxies
@@ -116,6 +138,7 @@ delete_reserved_ip
 delete_storage_bucket
 delete_db
 delete_private_ip_peering
+delete_dns_zone
 
 
 echo "Resource destruction completed."

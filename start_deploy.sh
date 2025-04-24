@@ -196,26 +196,38 @@ create_bucket() {
 }
 
 create_ssl_certificate() {
-    echo "Creating SSL certificate for HTTPS..."
-    openssl genrsa -out ./LB_PRIVATE_KEY 2048 || handle_error "Failed to generate private key"
-    openssl req -new -key ./LB_PRIVATE_KEY -out ./LB_CSR --subj "/C=BE/CN=$ADDRESS" || handle_error "Failed to generate CSR"
-    openssl x509 -req -signkey ./LB_PRIVATE_KEY -in ./LB_CSR -out ./LB_CERT -days 10 || handle_error "Failed to generate certificate"
+    echo "Creating Google-managed SSL certificate..."
+    gcloud compute ssl-certificates create managed-cert \
+        --domains=citizenpanel.site \
+        --global || echo "Failed to create managed SSL certificate" 
+}
 
-    gcloud compute ssl-certificates create "$CERTIFICATE_NAME"\
-        --certificate=./LB_CERT \
-        --private-key=./LB_PRIVATE_KEY \
-        --global || handle_error "Failed to create SSL certificate"
+wait_for_cert() {
+  echo -n "⏳ Waiting for managed-cert to become ACTIVE"
+  local count=0 status
+  while [[ $count -lt $TIMEOUT ]]; do
+    status=$(gcloud compute ssl-certificates describe managed-cert \
+      --global --format="value(managed.status)")
+    if [[ $status == "ACTIVE" ]]; then
+      echo " — ACTIVE!"
+      return
+    fi
+    echo -n "."
+    sleep 5
+    ((count++))
+  done
 
-    rm -rf ./LB_PRIVATE_KEY ./LB_CSR ./LB_CERT
-
-    export CERTIFICATE_NAME=$CERTIFICATE_NAME
+  echo    # newline
+  echo "⚠️  Timeout waiting for managed-cert (status: $status)."
+  echo "   Check DNS/NS delegation and run:"
+  echo "     gcloud compute ssl-certificates describe managed-cert --global"
 }
 
 create_health_check() {
     echo "Creating health check for VMs"
     gcloud compute health-checks create http lb-health-check \
         --request-path="/" \
-        --port=5000
+        --port=80
         # TODO: check dat deze poort zeker klopt
 }
 
@@ -255,31 +267,38 @@ configure_http_forwarding_rule() {
     echo "Creating HTTP forwarding rule..."
     gcloud compute forwarding-rules create forwarding-rule \
         --global \
-        --address=lb-ip \
+        --address="$LB_IP_NAME" \
         --target-http-proxy=http-proxy \
         --ports=80
 }
 
 create_reserved_ip() {
-    echo "Creating reserved IP..."
-    gcloud compute addresses create lb-ip \
-        --global \
-        --project="$PROJECT_ID"
+    echo "Ensuring reserved static IP exists..."
+    if gcloud compute addresses describe "$LB_IP_NAME" --global &>/dev/null; then
+    EXISTING_IP=$(gcloud compute addresses describe "$LB_IP_NAME" \
+    --global --format="value(address)")
+    echo "$LB_IP_NAME is already reserved at $EXISTING_IP"
+    else
+        echo "Creating reserved IP..."
+        gcloud compute addresses create "$LB_IP_NAME" \
+            --global \
+            --project="$PROJECT_ID"
+    fi
 }
 
 create_https_proxy() {
     echo "Creating HTTPS proxy..."
     gcloud compute target-https-proxies create https-proxy \
         --url-map=url-map \
-        --ssl-certificates="$CERTIFICATE_NAME" \
-        --global
+        --ssl-certificates=managed-cert \
+        --global || handle_error "Failed to create HTTPS proxy"
 }
 
 configure_https_forwarding_rule() {
     echo "Creating HTTPS forwarding rule..."
     gcloud compute forwarding-rules create https-forwarding-rule \
      --global \
-     --address=lb-ip \
+     --address="$LB_IP_NAME" \
      --target-https-proxy=https-proxy \
      --ports=443
 
@@ -330,6 +349,50 @@ echo "Cloud SQL private IP: $SQL_IP"
     --host='%' \
     --password="${DB_PASSWORD}"
 }
+
+ensure_dns_zone() {
+    if ! gcloud dns managed-zones describe "$ZONE_NAME" --format="value(name)" &>/dev/null; then
+    echo "➕ Creating Cloud DNS managed zone '$ZONE_NAME'…"
+    gcloud dns managed-zones create "$ZONE_NAME" \
+      --dns-name="$DNS_NAME" \
+      --description="Managed zone for $DNS_NAME"
+  else
+    echo "📂 DNS zone $ZONE_NAME already exists"
+  fi
+}
+
+create_dns_a_record() {
+  LB_IP=$(gcloud compute addresses describe lb-ip \
+    --global --format="value(address)")
+  echo "🔄 Updating A record $RECORD_SET → $LB_IP in zone $ZONE_NAME"
+  gcloud dns record-sets transaction start --zone="$ZONE_NAME"
+
+  EXISTING=$(gcloud dns record-sets list \
+    --zone="$ZONE_NAME" \
+    --name="$RECORD_SET" \
+    --type=A \
+    --format="value(rrdatas)")
+  if [[ -n "$EXISTING" ]]; then
+    echo "   ↳ Removing old A record ($EXISTING)"
+    gcloud dns record-sets transaction remove \
+      --zone="$ZONE_NAME" \
+      --name="$RECORD_SET" \
+      --type=A \
+      --ttl="$TTL" \
+      $EXISTING
+  fi
+
+  echo "   ↳ Adding new A record ($LB_IP)"
+  gcloud dns record-sets transaction add \
+    --zone="$ZONE_NAME" \
+    --name="$RECORD_SET" \
+    --type=A \
+    --ttl="$TTL" \
+    $LB_IP
+
+  echo "   ↳ Executing DNS transaction…"
+  gcloud dns record-sets transaction execute --zone="$ZONE_NAME"
+}
 #TODO: Google Cloud VM en SQL instance op private network zetten
 
 #TODO: AI-implementatie in Google Cloud
@@ -347,16 +410,23 @@ create_managed_instance_group
 configure_autoscaling
 configure_http_https_firewall_rule
 create_reserved_ip
-create_ssl_certificate
+ensure_dns_zone
+create_dns_a_record
 create_health_check
 set_named_port
 create_backend
 create_http_proxy
 configure_http_forwarding_rule
+create_ssl_certificate
+# wait_for_cert
 create_https_proxy
 configure_https_forwarding_rule
 
 # voor standalone VM testing:
 # create_vms
 
-echo "Deployment voltooid!"
+echo "Your managed certificate is still provisioning and the site won't be immediately available just yet."
+echo "If you wish to view this flipping to ACTIVE, then run:"
+echo "watch -n30 gcloud compute ssl-certificates describe managed-cert --global"
+echo "Once it is active, a new cert will be served on https://citizenpanel.site."
+echo "Deployment completed!"

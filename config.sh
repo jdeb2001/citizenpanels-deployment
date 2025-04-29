@@ -13,6 +13,7 @@ NETWORK='default'
 # retrieve deploy token secrets from secret manager
 DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
 DEPLOY_TOKEN=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_TOKEN")
+RESEND_TOKEN=$(gcloud secrets versions access latest --secret="RESEND_TOKEN")
 
 # Health Check Config
 HEALTH_CHECK_NAME="lb-check"
@@ -22,19 +23,26 @@ DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
 
 # HTTPS config
-CERTIFICATE_NAME="noname-ssl-certificate"
+CERTIFICATE_NAME="wildcard-cert"
 ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
 
 INSTANCE_GROUP_NAME="instance-group"
+INSTANCE_GROUP_ZONE="europe-west1-b"
+INSTANCE_TEMPLATE_NAME="vm-instance"
+INSTANCE_GROUP_SIZE=3
+BASE_INSTANCE_NAME="dotnet-group"
 
 # Storage config
 BUCKET_NAME="kdg-noname-11-bucket"
 MEMBER="jules.debbaut@student.kdg.be"
 
 # DNS config
-DNS_NAME="citizenpanel.site."
-ZONE_NAME="citizenpanel-site-zone"
+DNS_NAME="citizenpanel.net"
+DNS_AUTH_NAME="citizenpanel-auth"
+ZONE_NAME="citizenpanel-net"
+RECORD_BASE="citizenpanel.net"
+RECORD_WILDCARD="*.citizenpanel.net"
 DNS_ZONE_DESCRIPTION="Managed zone for $DNS_NAME"
 RECORD_SET="citizenpanel.site."
 TTL=300
@@ -43,3 +51,23 @@ TIMEOUT=60
 
 # Load Balancer IP
 LB_IP_NAME="lb-ip"
+
+CERT_MAP_NAME="citizenpanel-map"
+MAP_ENTRY_NAME="citizenpanel-entry"
+
+URL_MAP="url-map"
+
+TARGET_HTTPS_PROXY="https-proxy"
+HTTPS_FORWARDING_RULE_NAME="https-forwarding-rule"
+HTTPS_PROXY_NAME="https-proxy"
+BACKEND_SERVICE_NAME="backend-service"
+HTTP_PROXY_NAME="http-proxy"
+HTTP_FORWARDING_RULE_NAME="forwarding-rule"
+
+HTTP_FIREWALL_RULE="allow-http"
+HTTPS_FIREWALL_RULE="allow-https"
+HEALTH_CHECK_RULE="allow-health-check"
+
+# Autoscaling configuration
+MAX_NUM_REPLICAS=3
+TARGET_CPU_UTILIZATION=0.6

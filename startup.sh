@@ -34,6 +34,7 @@ echo "Ophalen van deploy token uit metadata service..."
 DEPLOY_USER=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-user)
 DEPLOY_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-token)
 SQL_PASSWORD=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-password)
+RESEND_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/resend-token)
 # PROJECT_ID=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/project-id)
 # REGION=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/region)
 # SQL_INSTANCE_NAME=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-instance-name)
@@ -63,13 +64,13 @@ echo "Nodige gegevens zijn verzameld."
 echo "Cloning Git repository..."
 REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
 CLONE_DIR="/home/$(whoami)/dotnet"
-git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
+git clone --branch "Jules_Branch" \
+ "$REPO_HTTPS_URL" "$CLONE_DIR"
 
 # TODO: eigenlijk is het veel beter om dit building proces naar een CI pipeline te converteren zodat deploy time VEEEEEL sneller zou kunnen gaan
 # op een halve core een hele dotnet applicatie bouwen is echt niet te doen...
 
 # 6)
-
 echo "Final adjustments before building..."
 cd $CLONE_DIR/UI-MVC/ClientApp
 ASPNETCORE_ENVIRONMENT="Development"

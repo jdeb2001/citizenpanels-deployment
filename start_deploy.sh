@@ -273,6 +273,10 @@ create_backend() {
 
     gcloud compute url-maps create url-map \
         --default-service=$BACKEND_SERVICE_NAME
+
+    gcloud compute backend-services update $BACKEND_SERVICE_NAME \
+      --global \
+      --session-affinity=CLIENT_IP
 }
 
 create_http_proxy() {

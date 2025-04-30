@@ -34,6 +34,7 @@ INSTANCE_GROUP_SIZE=3
 BASE_INSTANCE_NAME="dotnet-group"
 
 # Storage config
+# TODO: niet mezelf hard coderen hier (hoe?)
 BUCKET_NAME="kdg-noname-11-bucket"
 MEMBER="jules.debbaut@student.kdg.be"
 

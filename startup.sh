@@ -25,7 +25,7 @@ sudo apt-get install -y aspnetcore-runtime-8.0 dotnet-sdk-8.0
 # 3)
 echo "Configureren van iptables..."
 sudo iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-port 5000
-sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-port 5001
+# sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-port 5001
 
 # 4)
 echo "Ophalen van deploy token uit metadata service..."

@@ -1,5 +1,6 @@
 #!/bin/bash
 source ./config.sh
+source ./gcloud.sh
 
 # TODO: deze functie gebruiken om betere error afhandeling te kunnen implementeren (important voor production readiness)
 check_resource_exists() {
@@ -37,20 +38,20 @@ handle_error() {
     exit 1
 }
 
-install_google_cloud() {
-    if ! which gcloud > /dev/null
-    then
-        echo "Google Cloud CLI not found. Installing now."
-        curl -O https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-linux-x86_64.tar.gz
-        tar -xf google-cloud-cli-linux-x86_64.tar.gz
-        ./google-cloud-sdk/install.sh
-        gcloud auth login
-        rm -f google-cloud-cli-linux-x86_64.tar.gz
-        echo "Google Cloud CLI installation complete."
-    else
-        echo "Google Cloud CLI already installed. Skipping this step."
-    fi
-}
+# install_google_cloud() {
+#     if ! which gcloud > /dev/null
+#     then
+#         echo "Google Cloud CLI not found. Installing now."
+#         curl -O https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-linux-x86_64.tar.gz
+#         tar -xf google-cloud-cli-linux-x86_64.tar.gz
+#         ./google-cloud-sdk/install.sh
+#         gcloud auth login
+#         rm -f google-cloud-cli-linux-x86_64.tar.gz
+#         echo "Google Cloud CLI installation complete."
+#     else
+#         echo "Google Cloud CLI already installed. Skipping this step."
+#     fi
+# }
 
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
@@ -97,7 +98,8 @@ setup_private_ip_peering() {
       gcloud services vpc-peerings update \
         --service="$SERVICE" \
         --network="$NETWORK" \
-        --ranges="$RANGE_NAME"
+        --ranges="$RANGE_NAME" \
+        --force
 
     else
       echo "No existing peering found."
@@ -494,7 +496,8 @@ create_certificate_map_entry() {
 # gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
 echo "Starting deployment..."
 
-install_google_cloud
+# install_google_cloud
+check_gcloud_installation
 enable_apis
 setup_private_ip_peering
 create_bucket

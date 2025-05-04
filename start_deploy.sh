@@ -1,57 +1,7 @@
 #!/bin/bash
 source ./config.sh
 source ./gcloud.sh
-
-# TODO: deze functie gebruiken om betere error afhandeling te kunnen implementeren (important voor production readiness)
-check_resource_exists() {
-    local resource_type=$1
-    local resource_name=$2
-    local region=$3
-
-    local command="gcloud $resource_type describe $resource_name"
-    if [[ -n "$region" ]]; then
-        command+=" --region=$region"
-    elif [[ $resource_type == *"storage"* ]]; then
-        # For storage buckets, no need to specify global
-        :
-    else
-        # For other resources, add --global
-        command+=" --global"
-    fi
-
-    gcloud_output=$(eval "$command" 2>&1)
-
-    if [[ $gcloud_output == *"was not found"* ]]; then
-        echo -e "\e[32mCreating resource '$resource_name'...\e[0m"
-        return 0  
-    elif [[ $gcloud_output == *"ERROR"* ]]; then
-        echo -e "\e[31mAn error occurred while checking the existence of '$resource_name': $gcloud_output\e[0m"
-        return 2  
-    else
-        echo -e "\e[33mResource $resource_name already exists\e[0m"  
-        return 1
-    fi
-}
-
-handle_error() {
-    echo "Error: $1"
-    exit 1
-}
-
-# install_google_cloud() {
-#     if ! which gcloud > /dev/null
-#     then
-#         echo "Google Cloud CLI not found. Installing now."
-#         curl -O https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-linux-x86_64.tar.gz
-#         tar -xf google-cloud-cli-linux-x86_64.tar.gz
-#         ./google-cloud-sdk/install.sh
-#         gcloud auth login
-#         rm -f google-cloud-cli-linux-x86_64.tar.gz
-#         echo "Google Cloud CLI installation complete."
-#     else
-#         echo "Google Cloud CLI already installed. Skipping this step."
-#     fi
-# }
+source ./helpers.sh
 
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
@@ -122,23 +72,6 @@ setup_private_ip_peering() {
     gcloud services vpc-peerings list --network="$NETWORK"
 }
 
-
-# TODO: Google Cloud-installatie naar apart script verhuizen?
-
-# voor standalone vms, functie die niet echt meer nodig is
-create_vms() {
-    echo "Creating Compute Instance VM and linking startup.sh..."
-    gcloud compute instances create "$VM_NAME" \
-    --zone "$ZONE" \
-    --machine-type "$MACHINE_TYPE" \
-    --image-family "$IMAGE_TYPE" \
-    --image-project "$IMAGE_PROJECT" \
-    --tags http-server,https-server \
-    --metadata-from-file startup-script=startup.sh \
-    --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",project-id="${PROJECT_ID}",region="${REGION}",sql-instance-name="${SQL_INSTANCE_NAME}",resend-token="${RESEND_TOKEN}"\
-    --service-account gitlab-9a4fa16202962446e8f965@ip1-deployment-451218.iam.gserviceaccount.com 
-}
-
 # voor meerdere VMs
 create_instance_template() {
     echo "Creating VM instance template for Managed Instance Group..."
@@ -147,7 +80,7 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
-        --metadata deploy-user="${DEPLOY_USER},deploy-token=${DEPLOY_TOKEN},sql-ip=${SQL_IP},sql-password=${DB_PASSWORD}"  \
+        --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}" \
         --tags=webserver 
         #|| handle_error "Failed to create instance template."
 }
@@ -168,7 +101,7 @@ configure_http_https_firewall_rule() {
     --target-tags webserver \
     --direction INGRESS \
     --priority 1000 \
-    --description="Allow HTTP traffic for the .NET web application." \
+    --description="${HTTP_FIREWALL_RULE_DESCRIPTION}" \
     --source-ranges=0.0.0.0/0
 
   echo "Creating HTTPS firewall rule..."
@@ -177,7 +110,7 @@ configure_http_https_firewall_rule() {
     --target-tags webserver \
     --direction INGRESS \
     --priority 1000 \
-    --description="Allow HTTPS traffic for the .NET web application." \
+    --description="$HTTPS_FIREWALL_RULE_DESCRIPTION" \
     --source-ranges=0.0.0.0/0
 
   echo "Creating health-check firewall rule..."
@@ -248,8 +181,7 @@ create_health_check() {
     echo "Creating health check for VMs"
     gcloud compute health-checks create http $HEALTH_CHECK_NAME \
         --request-path="/" \
-        --port=80
-        # TODO: check dat deze poort zeker klopt
+        --port=$HEALTH_CHECK_PORT
 }
 
 set_named_port() {
@@ -335,23 +267,27 @@ configure_https_forwarding_rule() {
 }
 
 
-create_database() {
-    echo "Creating Cloud SQL Postgres instance."
+create_database_instance() {
+  echo "Creating Cloud SQL Postgres instance."
+  # tijdelijke lijn code omdat ik anders geen users kan maken via CLI op de databank, geen idee waarom
     gcloud projects add-iam-policy-binding $PROJECT_ID \
         --member="user:jules.debbaut@student.kdg.be" \
         --role="roles/cloudsql.admin" \
         --quiet \
         --condition=None
 
-    gcloud sql instances create $SQL_INSTANCE_NAME \
+     gcloud sql instances create $SQL_INSTANCE_NAME \
     --database-version=POSTGRES_16 \
     --region "$REGION" \
     --tier="$DB_TIER" \
     --project="$PROJECT_ID" \
     --edition=ENTERPRISE \
     --network="$NETWORK" 
+}
 
-    echo -n "Waiting for private IP… "
+
+wait_for_sql_ip() {
+  echo -n "Waiting for private IP… "
 until SQL_IP=$(
          gcloud sql instances describe $SQL_INSTANCE_NAME \
            --format='value(ipAddresses[2].ipAddress)'
@@ -359,13 +295,15 @@ until SQL_IP=$(
   echo -n "."
   sleep 5
 done
-echo " done."
+echo " done."   
 
-# TODO: nieuwe user zodat VMs hiermee kunnen inloggen
 
 echo "Cloud SQL private IP: $SQL_IP"
 
-    echo "Creating database in instance $SQL_INSTANCE_NAME..."
+}
+
+create_database_in_instance() {
+  echo "Creating database in instance $SQL_INSTANCE_NAME..."
     gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
 
     echo "Creating appuser on instance $SQL_INSTANCE_NAME..."
@@ -489,50 +427,56 @@ create_certificate_map_entry() {
     echo "Map Entry $MAP_ENTRY_NAME already exists in $CERT_MAP_NAME"
   fi
 }
-#TODO: Google Cloud VM en SQL instance op private network zetten
 
 #TODO: AI-implementatie in Google Cloud
 
-# gcloud sql instances patch "$SQL_INSTANCE_NAME" --authorized-networks=<SUBNET>
-echo "Starting deployment..."
+main() {
+  echo "Starting deployment..."
 
-# install_google_cloud
-check_gcloud_installation
-enable_apis
-setup_private_ip_peering
-create_bucket
-wait
-create_database
-create_instance_template
-create_managed_instance_group
-configure_autoscaling
-configure_http_https_firewall_rule
-create_reserved_ip
-wait
+  check_gcloud_installation
+  enable_apis
+  setup_private_ip_peering
+  create_bucket
+  create_database_instance
+
+  wait_for_sql_ip
+  create_database_in_instance
 
 
-ensure_dns_zone
-create_dns_authorization
-create_ssl_certificate
-# wait_for_cert && echo "CM cert is ACTIVE"
-create_certificate_map
-create_certificate_map_entry
-create_dns_a_record
-create_health_check
-set_named_port
-create_backend
-create_http_proxy
-configure_http_forwarding_rule
+  create_instance_template
+  create_managed_instance_group
 
-# wait_for_cert
-create_https_proxy
-configure_https_forwarding_rule
 
-# voor standalone VM testing:
-# create_vms
+  configure_autoscaling
+  configure_http_https_firewall_rule
+  create_reserved_ip
 
-echo "Your managed certificate is still provisioning and the site won't be immediately available just yet."
-echo "If you wish to view this flipping to ACTIVE, then run:"
-echo "watch -n30 gcloud compute ssl-certificates describe managed-cert --global"
-echo "Once it is active, a new cert will be served on https://citizenpanel.site."
-echo "Deployment completed!"
+
+  ensure_dns_zone
+  create_dns_authorization
+  create_ssl_certificate
+
+  # wait_for_cert
+
+
+  create_certificate_map
+  create_certificate_map_entry
+  create_dns_a_record
+
+  create_health_check
+  set_named_port
+
+  create_backend
+  create_http_proxy
+  configure_http_forwarding_rule
+  create_https_proxy
+  configure_https_forwarding_rule
+
+  echo "Your managed certificate is still provisioning and the site won't be immediately available just yet."
+  echo "If you wish to view this flipping to ACTIVE, then run:"
+  echo "watch -n30 gcloud compute ssl-certificates describe managed-cert --global"
+  echo "Once it is active, a new cert will be served on https://citizenpanel.net."
+  echo "Deployment completed!"
+}
+
+main

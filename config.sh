@@ -66,8 +66,11 @@ HTTP_PROXY_NAME="http-proxy"
 HTTP_FORWARDING_RULE_NAME="forwarding-rule"
 
 HTTP_FIREWALL_RULE="allow-http"
+HTTP_FIREWALL_RULE_DESCRIPTION="Allows HTTP traffic for the .NET web application."
 HTTPS_FIREWALL_RULE="allow-https"
+HTTPS_FIREWALL_RULE_DESCRIPTION="Allows HTTPS traffic for the .NET web application."
 HEALTH_CHECK_RULE="allow-health-check"
+HEALTH_CHECK_PORT=80
 
 # Autoscaling configuration
 MAX_NUM_REPLICAS=3

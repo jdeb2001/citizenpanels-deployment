@@ -20,6 +20,14 @@ enable_apis() {
     --quiet
 }
 
+check_prerequisites() {
+  echo "Checking curl and jq installation..."
+  if ! command -v curl &>/dev/null; then
+    echo "Curl not installed, installing now. Enter your password if you are prompted to do so."
+    sudo apt-get install curl jq
+  fi
+}
+
 setup_private_ip_peering() {
     local NETWORK="${NETWORK:-default}"
     local SERVICE="servicenetworking.googleapis.com"
@@ -428,10 +436,39 @@ create_certificate_map_entry() {
   fi
 }
 
+update_cloudflare_dns() {
+  local name=$1
+  local ip=$2
+
+  # see if a record already exists
+  local existing=$(curl -s -X GET "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records?type=A&name=${name}" \
+    -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+    -H "Content-Type: application/json" \
+    | jq -r '.result[0].id')
+
+  if [[ "$existing" != "null" && -n "$existing" ]]; then
+    echo "→ Updating Cloudflare A record for ${name} → ${ip}"
+    curl -s -X PUT "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records/${existing}" \
+      -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+      -H "Content-Type: application/json" \
+      --data "{\"type\":\"A\",\"name\":\"${name}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":true}" \
+      | jq
+  else
+    echo "→ Creating Cloudflare A record for ${name} → ${ip}"
+    curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records" \
+      -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+      -H "Content-Type: application/json" \
+      --data "{\"type\":\"A\",\"name\":\"${name}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":true}" \
+      | jq
+  fi
+}
+
 #TODO: AI-implementatie in Google Cloud
 
 main() {
   echo "Starting deployment..."
+
+  check_prerequisites
 
   check_gcloud_installation
   enable_apis
@@ -471,6 +508,12 @@ main() {
   configure_http_forwarding_rule
   create_https_proxy
   configure_https_forwarding_rule
+
+
+  # call it for both base and wildcard:
+  for NAME in "$RECORD_BASE" "$RECORD_WILDCARD"; do
+    update_cloudflare_dns "${NAME}" "${LB_IP}"
+  done
 
   echo "Your managed certificate is still provisioning and the site won't be immediately available just yet."
   echo "If you wish to view this flipping to ACTIVE, then run:"

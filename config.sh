@@ -14,6 +14,8 @@ NETWORK='default'
 DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
 DEPLOY_TOKEN=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_TOKEN")
 RESEND_TOKEN=$(gcloud secrets versions access latest --secret="RESEND_TOKEN")
+CLOUDFLARE_TOKEN=$(gcloud secrets versions access latest --secret="CLOUDFLARE_TOKEN")
+CLOUDFLARE_ZONE_ID="c28f8d728b16108415edf9f9115fa9b7"
 
 # Health Check Config
 HEALTH_CHECK_NAME="lb-check"

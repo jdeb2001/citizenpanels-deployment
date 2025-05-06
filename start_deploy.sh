@@ -29,11 +29,6 @@ check_prerequisites() {
 }
 
 setup_private_ip_peering() {
-    local NETWORK="${NETWORK:-default}"
-    local SERVICE="servicenetworking.googleapis.com"
-    local RANGE_NAME="google-managed-services-default"
-    local CIDR="10.10.0.0/24"
-
     echo "Checking for existing VPC peering to $SERVICE on network $NETWORK…"
     # list only the peering name(s) for this network
     existing_peering=$(gcloud services vpc-peerings list \
@@ -61,7 +56,7 @@ setup_private_ip_peering() {
 
     else
       echo "No existing peering found."
-      echo "    Creating reserved range $CIDR as $RANGE_NAME…"
+      echo "Creating reserved range $CIDR as $RANGE_NAME…"
       gcloud compute addresses create "$RANGE_NAME" \
         --global \
         --purpose=VPC_PEERING \
@@ -80,7 +75,6 @@ setup_private_ip_peering() {
     gcloud services vpc-peerings list --network="$NETWORK"
 }
 
-# voor meerdere VMs
 create_instance_template() {
     echo "Creating VM instance template for Managed Instance Group..."
     gcloud compute instance-templates create "$INSTANCE_TEMPLATE_NAME" \
@@ -88,8 +82,8 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
-        --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}" \
-        --tags=webserver 
+        --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}" \
+        --tags=$TARGET_TAG 
         #|| handle_error "Failed to create instance template."
 }
 
@@ -106,7 +100,7 @@ configure_http_https_firewall_rule() {
     echo "Creating HTTP/HTTPS firewall rule..."
     gcloud compute firewall-rules create "$HTTP_FIREWALL_RULE" \
     --allow tcp:80 \
-    --target-tags webserver \
+    --target-tags $TARGET_TAG \
     --direction INGRESS \
     --priority 1000 \
     --description="${HTTP_FIREWALL_RULE_DESCRIPTION}" \
@@ -115,7 +109,7 @@ configure_http_https_firewall_rule() {
   echo "Creating HTTPS firewall rule..."
   gcloud compute firewall-rules create "$HTTPS_FIREWALL_RULE" \
     --allow tcp:443 \
-    --target-tags webserver \
+    --target-tags $TARGET_TAG \
     --direction INGRESS \
     --priority 1000 \
     --description="$HTTPS_FIREWALL_RULE_DESCRIPTION" \
@@ -127,7 +121,7 @@ configure_http_https_firewall_rule() {
     --direction INGRESS \
     --action=ALLOW \
     --source-ranges=35.191.0.0/16,130.211.0.0/22 \
-    --target-tags=webserver
+    --target-tags=$TARGET_TAG
 
 }
 
@@ -145,20 +139,15 @@ create_bucket() {
     else
         echo "Creating bucket..."
         gcloud storage buckets create gs://$BUCKET_NAME \
-            --project="$PROJECT_ID"
+            --project="$PROJECT_ID" \
+            --location=EUROPE-WEST1 \
+            --uniform-bucket-level-access
     fi
 
     # moet er hier nog iets anders gedaan worden voorlopig?
 }
 
 create_ssl_certificate() {
-    echo "🔐 Creating CM wildcard cert for $DNS_NAME…"
-
-    # DEBUG — print out the raw gcloud call
-    echo "DEBUG: gcloud certificate-manager certificates create $CERTIFICATE_NAME \\"
-    echo "       --domains=$RECORD_BASE,$RECORD_WILDCARD \\"
-    echo "       --dns-authorizations=$DNS_AUTH_NAME \\"
-    echo "       --location=global"
     echo "Creating Certificate Manager wildcard cert for $DNS_NAME…"
     gcloud certificate-manager certificates create "$CERTIFICATE_NAME" \
         --location=global \
@@ -279,13 +268,13 @@ create_database_instance() {
   echo "Creating Cloud SQL Postgres instance."
   # tijdelijke lijn code omdat ik anders geen users kan maken via CLI op de databank, geen idee waarom
     gcloud projects add-iam-policy-binding $PROJECT_ID \
-        --member="user:jules.debbaut@student.kdg.be" \
+        --member="user:${CURRENT_ACCOUNT}" \
         --role="roles/cloudsql.admin" \
         --quiet \
         --condition=None
 
      gcloud sql instances create $SQL_INSTANCE_NAME \
-    --database-version=POSTGRES_16 \
+    --database-version=$DB_VERSION \
     --region "$REGION" \
     --tier="$DB_TIER" \
     --project="$PROJECT_ID" \
@@ -331,35 +320,6 @@ ensure_dns_zone() {
   else
     echo "📂 DNS zone $ZONE_NAME already exists"
   fi
-}
-
-create_dns_a_record() {
-  LB_IP=$(gcloud compute addresses describe lb-ip \
-    --global --format="value(address)")
-  for NAME in "$RECORD_BASE" "$RECORD_WILDCARD"; do
-  echo "Updating A record $NAME → $LB_IP in zone $ZONE_NAME"
-  gcloud dns record-sets transaction start --zone="$ZONE_NAME"
-  EXISTING=$(gcloud dns record-sets list \
-    --zone="$ZONE_NAME" \
-    --name="$NAME" \
-    --type=A \
-    --format="value(rrdatas)")
-  if [[ -n "$EXISTING" ]]; then
-    gcloud dns record-sets transaction remove \
-      --zone="$ZONE_NAME" \
-      --name="$NAME" \
-      --type=A \
-      --ttl="$TTL" \
-      $EXISTING
-  fi
-  gcloud dns record-sets transaction add \
-    --zone="$ZONE_NAME" \
-    --name="$NAME" \
-    --type=A \
-    --ttl="$TTL" \
-    $LB_IP
-  gcloud dns record-sets transaction execute --zone="$ZONE_NAME"
-done
 }
 
 create_dns_authorization() {
@@ -447,14 +407,14 @@ update_cloudflare_dns() {
     | jq -r '.result[0].id')
 
   if [[ "$existing" != "null" && -n "$existing" ]]; then
-    echo "→ Updating Cloudflare A record for ${name} → ${ip}"
+    echo "Updating Cloudflare A record for ${name} → ${ip}"
     curl -s -X PUT "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records/${existing}" \
       -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
       -H "Content-Type: application/json" \
       --data "{\"type\":\"A\",\"name\":\"${name}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":true}" \
       | jq
   else
-    echo "→ Creating Cloudflare A record for ${name} → ${ip}"
+    echo "Creating Cloudflare A record for ${name} → ${ip}"
     curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records" \
       -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
       -H "Content-Type: application/json" \
@@ -463,7 +423,6 @@ update_cloudflare_dns() {
   fi
 }
 
-#TODO: AI-implementatie in Google Cloud
 
 main() {
   echo "Starting deployment..."
@@ -498,7 +457,6 @@ main() {
 
   create_certificate_map
   create_certificate_map_entry
-  create_dns_a_record
 
   create_health_check
   set_named_port

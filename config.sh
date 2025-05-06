@@ -8,13 +8,20 @@ MACHINE_TYPE='e2-medium'
 IMAGE_TYPE='debian-12'
 IMAGE_PROJECT='debian-cloud'
 SQL_INSTANCE_NAME='dotnet-postgres'
+CURRENT_ACCOUNT=$(gcloud config get-value account)
+
+# VPC peering config
 NETWORK='default'
+SERVICE="servicenetworking.googleapis.com"
+RANGE_NAME="google-managed-services-default"
+CIDR="10.10.0.0/24"
 
 # retrieve deploy token secrets from secret manager
 DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
 DEPLOY_TOKEN=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_TOKEN")
 RESEND_TOKEN=$(gcloud secrets versions access latest --secret="RESEND_TOKEN")
 CLOUDFLARE_TOKEN=$(gcloud secrets versions access latest --secret="CLOUDFLARE_TOKEN")
+GEMINI_TOKEN="$(gcloud secrets versions access latest --secret="GEMINI_TOKEN")"
 CLOUDFLARE_ZONE_ID="c28f8d728b16108415edf9f9115fa9b7"
 
 # Health Check Config
@@ -23,11 +30,14 @@ HEALTH_CHECK_NAME="lb-check"
 # DB Config
 DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
+DB_VERSION=POSTGRES_16
+DB_EDITION=ENTERPRISE
 
 # HTTPS config
 CERTIFICATE_NAME="wildcard-cert"
 ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
+TARGET_TAG='webserver'
 
 INSTANCE_GROUP_NAME="instance-group"
 INSTANCE_GROUP_ZONE="europe-west1-b"
@@ -36,9 +46,7 @@ INSTANCE_GROUP_SIZE=3
 BASE_INSTANCE_NAME="dotnet-group"
 
 # Storage config
-# TODO: niet mezelf hard coderen hier (hoe?)
 BUCKET_NAME="kdg-noname-11-bucket"
-MEMBER="jules.debbaut@student.kdg.be"
 
 # DNS config
 DNS_NAME="citizenpanel.net"

@@ -43,6 +43,7 @@ retrieve_metadata() {
     SQL_PASSWORD=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-password)
     RESEND_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/resend-token)
     GEMINI_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemini-token)
+    GIT_BRANCH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/git-branch)
     # PROJECT_ID=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/project-id)
     # REGION=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/region)
     # SQL_INSTANCE_NAME=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-instance-name)
@@ -63,9 +64,7 @@ clone_dev_repository() {
     echo "Cloning Git repository..."
     REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
     CLONE_DIR="/home/$(whoami)/dotnet"
-    git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
-    # git clone --branch "Jules_Branch" \
-    # "$REPO_HTTPS_URL" "$CLONE_DIR"
+    git clone --branch "$GIT_BRANCH" "$REPO_HTTPS_URL" "$CLONE_DIR"
 }
 
 adjust_package_json() {

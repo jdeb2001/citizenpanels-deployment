@@ -2,6 +2,7 @@
 source ./config.sh
 source ./gcloud.sh
 source ./helpers.sh
+source ./copyright.sh
 
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
@@ -82,7 +83,7 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
-        --metadata deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}" \
+        --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}" \
         --tags=$TARGET_TAG 
         #|| handle_error "Failed to create instance template."
 }
@@ -299,16 +300,39 @@ echo "Cloud SQL private IP: $SQL_IP"
 
 }
 
+create_db_password_secret() {
+  if gcloud secrets describe burgerpanel-db-password &>/dev/null; then
+    echo "Database secret already exists. Skipping this step."
+  else 
+    echo "Database secret does not exist yet. Creating..."
+    DB_PASSWORD="$(openssl rand -base64 18)"
+    echo -n "$DB_PASSWORD" | \
+      gcloud secrets create burgerpanel-db-password \
+        --data-file=- \
+        --replication-policy="automatic"
+    echo "Secret burgerpanel-db-password created"
+  fi
+
+  DB_PASSWORD=$(gcloud secrets versions access latest --secret="burgerpanel-db-password")
+}
+
 create_database_in_instance() {
   echo "Creating database in instance $SQL_INSTANCE_NAME..."
-    gcloud sql databases create "$DATABASE_NAME" --instance="$SQL_INSTANCE_NAME"
-
+  gcloud sql databases create "$DATABASE_NAME" \
+   --instance="$SQL_INSTANCE_NAME" \
+   --quiet || echo "Database already exists, skipping."
+  #TODO: andere manier vinden voor wachtwoord bij te houden?
+  if gcloud sql users list --instance="$SQL_INSTANCE_NAME" \
+    --filter="name:appuser" --format="value(name)" | grep -q .; then
+      echo "SQL user appuser already exists. Password will remain unchanged."
+  else
     echo "Creating appuser on instance $SQL_INSTANCE_NAME..."
-    DB_PASSWORD="$(openssl rand -base64 18)"
     gcloud sql users create appuser \
-    --instance="$SQL_INSTANCE_NAME" \
-    --host='%' \
-    --password="${DB_PASSWORD}"
+      --instance="$SQL_INSTANCE_NAME" \
+      --host='%' \
+      --password="$DB_PASSWORD"
+    echo "Created SQL user appuser."
+  fi
 }
 
 ensure_dns_zone() {
@@ -427,6 +451,8 @@ update_cloudflare_dns() {
 main() {
   echo "Starting deployment..."
 
+  show_creators
+
   check_prerequisites
 
   check_gcloud_installation
@@ -436,6 +462,7 @@ main() {
   create_database_instance
 
   wait_for_sql_ip
+  create_db_password_secret
   create_database_in_instance
 
 

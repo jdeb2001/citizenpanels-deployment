@@ -32,6 +32,7 @@ DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
 DB_VERSION=POSTGRES_16
 DB_EDITION=ENTERPRISE
+DB_PASSWORD_SECRET="burgerpanel-db-password"
 
 # HTTPS config
 CERTIFICATE_NAME="wildcard-cert"
@@ -85,3 +86,6 @@ HEALTH_CHECK_PORT=80
 # Autoscaling configuration
 MAX_NUM_REPLICAS=3
 TARGET_CPU_UTILIZATION=0.6
+
+# Branch to pull
+GIT_BRANCH="${GIT_BRANCH:-main}"

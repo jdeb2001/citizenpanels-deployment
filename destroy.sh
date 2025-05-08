@@ -116,6 +116,11 @@ delete_private_ip_peering() {
   gcloud compute addresses delete "google-managed-services-default" --global --quiet || echo "Skipping reserved range, not found."
 }
 
+delete_db_password_secret() {
+  echo "Deleting Secret Manager secret $DB_PASSWORD_SECRET..."
+  gcloud secrets delete "$DB_PASSWORD_SECRET" --quiet || echo "Skipping secret $DB_PASSWORD_SECRET"
+}
+
 echo "Starting destruction of resources..."
 delete_forwarding_rules
 delete_proxies
@@ -132,5 +137,6 @@ delete_reserved_ip
 delete_storage_bucket
 delete_database
 delete_private_ip_peering
+delete_db_password_secret
 
 echo "Resource destruction completed."

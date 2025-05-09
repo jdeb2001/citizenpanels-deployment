@@ -1,9 +1,13 @@
 #!/bin/bash
+
+### START_DEPLOYMENT SCRIPT
+# First source the extra files, such as config.sh, for extra methods + configured variables
 source ./config.sh
 source ./gcloud.sh
 source ./helpers.sh
-source ./copyright.sh
+source ./teamname.sh
 
+# Enable necessary APIs in the selected Google Cloud project
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
     gcloud services enable sqladmin.googleapis.com \
@@ -21,6 +25,7 @@ enable_apis() {
     --quiet
 }
 
+# Checks if curl + jq are installed on the system
 check_prerequisites() {
   echo "Checking curl and jq installation..."
   if ! command -v curl &>/dev/null; then
@@ -95,6 +100,8 @@ create_managed_instance_group() {
         --size=$INSTANCE_GROUP_SIZE \
         --template="$INSTANCE_TEMPLATE_NAME" \
         --zone="$ZONE" 
+
+        # region ipv zone?
 }
 
 configure_http_https_firewall_rule() {
@@ -209,6 +216,7 @@ create_backend() {
     gcloud compute backend-services update $BACKEND_SERVICE_NAME \
       --global \
       --session-affinity=CLIENT_IP
+      # is session affinity nog nodig?
 }
 
 create_http_proxy() {
@@ -321,7 +329,6 @@ create_database_in_instance() {
   gcloud sql databases create "$DATABASE_NAME" \
    --instance="$SQL_INSTANCE_NAME" \
    --quiet || echo "Database already exists, skipping."
-  #TODO: andere manier vinden voor wachtwoord bij te houden?
   if gcloud sql users list --instance="$SQL_INSTANCE_NAME" \
     --filter="name:appuser" --format="value(name)" | grep -q .; then
       echo "SQL user appuser already exists. Password will remain unchanged."
@@ -465,22 +472,16 @@ main() {
   create_db_password_secret
   create_database_in_instance
 
-
   create_instance_template
   create_managed_instance_group
-
 
   configure_autoscaling
   configure_http_https_firewall_rule
   create_reserved_ip
 
-
   ensure_dns_zone
   create_dns_authorization
   create_ssl_certificate
-
-  # wait_for_cert
-
 
   create_certificate_map
   create_certificate_map_entry

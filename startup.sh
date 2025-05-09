@@ -4,11 +4,56 @@ set -x
 # 0) set HOME variable as /root
 export HOME=/root
 
+# systemd service ipv dotnet UI-MVC
+# niet als root draaien, kan je doen door systemd service te gebruiken
+
 setup_internal_logging() {
     exec > /var/log/startup-script.log 2>&1
     echo "Startup script initiated at $(date)"
 }
 
+
+install_systemd_service() {
+    echo "Installing application systemd service..."
+    local svc_user=ui-mvc
+    local publish_dir="$CLONE_DIR/UI-MVC/bin/Release/net8.0/publish"
+    local svc_file=/etc/systemd/system/ui-mvc.service
+
+    echo "Creating service user..."
+    if ! id -u $svc_user >/dev/null 2>&1; then
+        sudo useradd -r -M -s /usr/sbin/nologin -U $svc_user 
+    fi
+
+    echo "Chown publish dir to $svc_user"
+    sudo mkdir -p "$publish_dir"
+    sudo chown -R $svc_user:$svc_user "$publish_dir"
+
+    echo "Write systemd unit"
+    sudo tee $svc_file > dev/null <<EOF
+[Unit]
+Description=UI-MVC ASP.NET Core Application
+After=network.target
+
+[Service]
+User=$svc_user
+Group=$svc_user
+WorkingDirectory=$publish_dir
+Environment=ASPNETCORE_ENVIRONMENT=Production
+ExecStart=/usr/bin/dotnet UI-MVC.dll --urls http://0.0.0.0:5000
+Restart=always
+RestartSec=10
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    echo "Reload, enable and start"
+    sudo systemctl daemon-reload
+    sudo systemctl enable ui-mvc.service
+    sudo systemctl start ui-mvc.service
+    sudo systemctl status ui-mvc.service --no-pager
+}
 
 update_packages() {
     echo "Updating packages and installing necessary tools..."
@@ -84,7 +129,7 @@ run_application() {
     echo "Starting the .NET application..."
     cd "$CLONE_DIR/UI-MVC/bin/Release/net8.0/publish"
     dotnet UI-MVC.dll --urls "http://0.0.0.0:5000"
-    echo "Startup script voltooid"
+    
 }
 
 setup_internal_logging
@@ -96,4 +141,6 @@ retrieve_metadata
 clone_dev_repository
 adjust_package_json
 build_application
-run_application
+install_systemd_service
+#run_application
+echo "Startup script voltooid"

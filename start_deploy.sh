@@ -107,29 +107,22 @@ create_managed_instance_group() {
 configure_http_https_firewall_rule() {
     echo "Creating HTTP/HTTPS firewall rule..."
     gcloud compute firewall-rules create "$HTTP_FIREWALL_RULE" \
+    --network=default \
     --allow tcp:80 \
     --target-tags $TARGET_TAG \
     --direction INGRESS \
     --priority 1000 \
     --description="${HTTP_FIREWALL_RULE_DESCRIPTION}" \
-    --source-ranges=0.0.0.0/0
+    --source-ranges=35.191.0.0/16,130.211.0.0/22
 
-  echo "Creating HTTPS firewall rule..."
-  gcloud compute firewall-rules create "$HTTPS_FIREWALL_RULE" \
-    --allow tcp:443 \
-    --target-tags $TARGET_TAG \
-    --direction INGRESS \
-    --priority 1000 \
-    --description="$HTTPS_FIREWALL_RULE_DESCRIPTION" \
-    --source-ranges=0.0.0.0/0
-
-  echo "Creating health-check firewall rule..."
-  gcloud compute firewall-rules create "$HEALTH_CHECK_RULE" \
-    --rules tcp:5000 \
-    --direction INGRESS \
-    --action=ALLOW \
-    --source-ranges=35.191.0.0/16,130.211.0.0/22 \
-    --target-tags=$TARGET_TAG
+# eventueel health check nog op aparte poort maar lijkt me voldoende als enkel HTTP binnen het netwerk van google toegelaten wordt om hier ook ineens de health check op te doen?
+  # echo "Creating health-check firewall rule..."
+  # gcloud compute firewall-rules create "$HEALTH_CHECK_RULE" \
+  #   --rules tcp:5000 \
+  #   --direction INGRESS \
+  #   --action=ALLOW \
+  #   --source-ranges=35.191.0.0/16,130.211.0.0/22 \
+  #   --target-tags=$TARGET_TAG
 
 }
 

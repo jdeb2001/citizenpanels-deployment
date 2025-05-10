@@ -12,49 +12,6 @@ setup_internal_logging() {
     echo "Startup script initiated at $(date)"
 }
 
-
-install_systemd_service() {
-    echo "Installing application systemd service..."
-    local svc_user=ui-mvc
-    local publish_dir="$CLONE_DIR/UI-MVC/bin/Release/net8.0/publish"
-    local svc_file=/etc/systemd/system/ui-mvc.service
-
-    echo "Creating service user..."
-    if ! id -u $svc_user >/dev/null 2>&1; then
-        sudo useradd -r -M -s /usr/sbin/nologin -U $svc_user 
-    fi
-
-    echo "Chown publish dir to $svc_user"
-    sudo mkdir -p "$publish_dir"
-    sudo chown -R $svc_user:$svc_user "$publish_dir"
-
-    echo "Write systemd unit"
-    sudo tee $svc_file > dev/null <<EOF
-[Unit]
-Description=UI-MVC ASP.NET Core Application
-After=network.target
-
-[Service]
-User=$svc_user
-Group=$svc_user
-WorkingDirectory=$publish_dir
-Environment=ASPNETCORE_ENVIRONMENT=Production
-ExecStart=/usr/bin/dotnet UI-MVC.dll --urls http://0.0.0.0:5000
-Restart=always
-RestartSec=10
-LimitNOFILE=65536
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-    echo "Reload, enable and start"
-    sudo systemctl daemon-reload
-    sudo systemctl enable ui-mvc.service
-    sudo systemctl start ui-mvc.service
-    sudo systemctl status ui-mvc.service --no-pager
-}
-
 update_packages() {
     echo "Updating packages and installing necessary tools..."
     sudo apt-get update
@@ -77,7 +34,7 @@ install_dotnet_runtime() {
 
 configure_ip_tables() {
     echo "Configuring IP tables..."
-    sudo iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-port 5000
+    # sudo iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-port 5000
     # sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-port 5001
 }
 
@@ -103,6 +60,22 @@ retrieve_metadata() {
     echo ">>> Derived SQL_IP variable: [$SQL_IP]"
 
     echo "Necessary data was collected."
+    
+}
+
+write_env_file() {
+    echo "Writing systemd environment variables"
+    sudo mkdir -p /etc/ui-mvc
+    sudo chmod 755 /etc/ui-mvc
+    local envfile=/etc/ui-mvc/environment
+    sudo tee "$envfile" > /dev/null <<EOF
+ConnectionStrings__BurgerPanelDbContextConnection=$ConnectionStrings__BurgerPanelDbContextConnection
+RESEND_TOKEN=$RESEND_TOKEN
+GEMINI_TOKEN=$GEMINI_TOKEN
+# any other vars you need…
+EOF
+
+    sudo chmod 600 "$envfile"
 }
 
 clone_dev_repository() {
@@ -132,12 +105,57 @@ run_application() {
     
 }
 
+install_systemd_service() {
+    echo "Installing application systemd service..."
+    local svc_user=ui-mvc
+    local publish_dir="$CLONE_DIR/UI-MVC/bin/Release/net8.0/publish"
+    local svc_file=/etc/systemd/system/ui-mvc.service
+
+    echo "Creating service user..."
+    if ! id -u $svc_user >/dev/null 2>&1; then
+        sudo useradd -r -M -s /usr/sbin/nologin -U $svc_user 
+    fi
+
+    echo "Chown publish dir to $svc_user"
+    sudo mkdir -p "$publish_dir"
+    sudo chown -R $svc_user:$svc_user "$publish_dir"
+
+    echo "Write systemd unit"
+    sudo tee "$svc_file" > /dev/null <<EOF
+[Unit]
+Description=UI-MVC ASP.NET Core Application
+After=network.target
+
+[Service]
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+User=$svc_user
+Group=$svc_user
+WorkingDirectory=$publish_dir
+EnvironmentFile=/etc/ui-mvc/environment
+Environment=ASPNETCORE_ENVIRONMENT=Production
+ExecStart=/usr/bin/dotnet UI-MVC.dll --urls http://0.0.0.0:80
+Restart=always
+RestartSec=10
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    echo "Reload, enable and start"
+    sudo systemctl daemon-reload
+    sudo systemctl enable ui-mvc.service
+    sudo systemctl start ui-mvc.service
+    sudo systemctl status ui-mvc.service --no-pager
+}
+
 setup_internal_logging
 update_packages
 add_microsoft_package_repo
 install_dotnet_runtime
-configure_ip_tables
+# configure_ip_tables
 retrieve_metadata
+write_env_file
 clone_dev_repository
 adjust_package_json
 build_application

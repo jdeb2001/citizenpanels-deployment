@@ -88,20 +88,18 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --metadata-from-file startup-script=startup.sh \
-        --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}" \
-        --tags=$TARGET_TAG 
+        --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}" \
+        --tags=$TARGET_TAG || echo "Error during creation of instance template, attempting to skip and continue"
         #|| handle_error "Failed to create instance template."
 }
 
 create_managed_instance_group() {
     echo "Creating managed instance group."
-    gcloud compute instance-groups managed create $INSTANCE_GROUP_NAME \
+    gcloud compute instance-groups managed create "$INSTANCE_GROUP_NAME" \
         --base-instance-name="$BASE_INSTANCE_NAME" \
         --size=$INSTANCE_GROUP_SIZE \
         --template="$INSTANCE_TEMPLATE_NAME" \
-        --zone="$ZONE" 
-
-        # region ipv zone?
+        --region="$REGION" || echo "Failed to create instance group"
 }
 
 configure_http_https_firewall_rule() {
@@ -113,25 +111,17 @@ configure_http_https_firewall_rule() {
     --direction INGRESS \
     --priority 1000 \
     --description="${HTTP_FIREWALL_RULE_DESCRIPTION}" \
-    --source-ranges=35.191.0.0/16,130.211.0.0/22
+    --source-ranges=35.191.0.0/16,130.211.0.0/22 || echo "Failed to create firewall rules"
 
-# eventueel health check nog op aparte poort maar lijkt me voldoende als enkel HTTP binnen het netwerk van google toegelaten wordt om hier ook ineens de health check op te doen?
-  # echo "Creating health-check firewall rule..."
-  # gcloud compute firewall-rules create "$HEALTH_CHECK_RULE" \
-  #   --rules tcp:5000 \
-  #   --direction INGRESS \
-  #   --action=ALLOW \
-  #   --source-ranges=35.191.0.0/16,130.211.0.0/22 \
-  #   --target-tags=$TARGET_TAG
-
+    # eventueel health check nog op aparte poort maar lijkt me voldoende als enkel HTTP binnen het netwerk van google toegelaten wordt om hier ook ineens de health check op te doen?
 }
 
 configure_autoscaling() {
     echo "Configuring autoscaling..."
     gcloud compute instance-groups managed set-autoscaling $INSTANCE_GROUP_NAME \
-        --zone=$ZONE \
+        --region=$REGION \
         --max-num-replicas=$MAX_NUM_REPLICAS \
-        --target-cpu-utilization=$TARGET_CPU_UTILIZATION
+        --target-cpu-utilization=$TARGET_CPU_UTILIZATION || echo "Failed to create autoscaling"
 }
 
 create_bucket() {
@@ -141,7 +131,7 @@ create_bucket() {
         echo "Creating bucket..."
         gcloud storage buckets create gs://$BUCKET_NAME \
             --project="$PROJECT_ID" \
-            --location=EUROPE-WEST1 \
+            --location=$BUCKET_LOCATION \
             --uniform-bucket-level-access
     fi
 
@@ -179,14 +169,14 @@ create_health_check() {
     echo "Creating health check for VMs"
     gcloud compute health-checks create http $HEALTH_CHECK_NAME \
         --request-path="/" \
-        --port=$HEALTH_CHECK_PORT
+        --port=$HEALTH_CHECK_PORT || echo "Failed to create health check"
 }
 
 set_named_port() {
     echo "Configuring ports..."
     gcloud compute instance-groups managed set-named-ports $INSTANCE_GROUP_NAME \
         --named-ports=http:80 \
-        --zone="$ZONE"
+        --region="$REGION" || echo "Failed to set named ports"
 }
 
 create_backend() {
@@ -200,7 +190,7 @@ create_backend() {
 
     gcloud compute backend-services add-backend $BACKEND_SERVICE_NAME \
         --instance-group="$INSTANCE_GROUP_NAME" \
-        --instance-group-zone="$INSTANCE_GROUP_ZONE" \
+        --instance-group-region="$REGION" \
         --global
 
     gcloud compute url-maps create url-map \
@@ -209,7 +199,7 @@ create_backend() {
     gcloud compute backend-services update $BACKEND_SERVICE_NAME \
       --global \
       --session-affinity=CLIENT_IP
-      # is session affinity nog nodig?
+      #TODO: is session affinity nog nodig?
 }
 
 create_http_proxy() {
@@ -218,7 +208,6 @@ create_http_proxy() {
         --url-map="$URL_MAP"
 }
 
-# methodes rond HTTP gaan waarschijnlijk wegvallen, dit was vooral eerder voor testing
 configure_http_forwarding_rule() {
     echo "Creating HTTP forwarding rule..."
     gcloud compute forwarding-rules create $HTTP_FORWARDING_RULE_NAME \
@@ -279,9 +268,10 @@ create_database_instance() {
     --database-version=$DB_VERSION \
     --region "$REGION" \
     --tier="$DB_TIER" \
+    --availability-type=REGIONAL \
     --project="$PROJECT_ID" \
     --edition=ENTERPRISE \
-    --network="$NETWORK" 
+    --network="$NETWORK" || echo "Exists already, skipping"
 }
 
 
@@ -289,7 +279,7 @@ wait_for_sql_ip() {
   echo -n "Waiting for private IP… "
 until SQL_IP=$(
          gcloud sql instances describe $SQL_INSTANCE_NAME \
-           --format='value(ipAddresses[2].ipAddress)'
+           --format='value(ipAddresses[1].ipAddress)'
        ) && [[ -n "$SQL_IP" ]]; do
   echo -n "."
   sleep 5

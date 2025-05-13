@@ -46,6 +46,7 @@ retrieve_metadata() {
     RESEND_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/resend-token)
     GEMINI_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemini-token)
     GIT_BRANCH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/git-branch)
+    GEMEENTE_API=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemeente-api)
     # PROJECT_ID=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/project-id)
     # REGION=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/region)
     # SQL_INSTANCE_NAME=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-instance-name)
@@ -72,6 +73,7 @@ write_env_file() {
 ConnectionStrings__BurgerPanelDbContextConnection=$ConnectionStrings__BurgerPanelDbContextConnection
 RESEND_TOKEN=$RESEND_TOKEN
 GEMINI_TOKEN=$GEMINI_TOKEN
+GEMEENTE_API=$GEMEENTE_API
 # any other vars you need…
 EOF
 

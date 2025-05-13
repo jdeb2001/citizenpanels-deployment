@@ -44,7 +44,7 @@ delete_health_check() {
 # Delete managed instance group and template
 delete_instance_group() {
   echo "Deleting managed instance group: $INSTANCE_GROUP_NAME..."
-  gcloud compute instance-groups managed delete "$INSTANCE_GROUP_NAME" --zone "$ZONE" --quiet || echo "Skipping $INSTANCE_GROUP_NAME, not found."
+  gcloud compute instance-groups managed delete "$INSTANCE_GROUP_NAME" --region "$REGION" --quiet || echo "Skipping $INSTANCE_GROUP_NAME, not found."
 
   echo "Deleting instance template: $INSTANCE_TEMPLATE_NAME..."
   gcloud compute instance-templates delete "$INSTANCE_TEMPLATE_NAME" --quiet || echo "Skipping $INSTANCE_TEMPLATE_NAME, not found."

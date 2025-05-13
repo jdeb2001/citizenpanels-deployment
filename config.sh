@@ -23,6 +23,7 @@ RESEND_TOKEN=$(gcloud secrets versions access latest --secret="RESEND_TOKEN")
 CLOUDFLARE_TOKEN=$(gcloud secrets versions access latest --secret="CLOUDFLARE_TOKEN")
 GEMINI_TOKEN="$(gcloud secrets versions access latest --secret="GEMINI_TOKEN")"
 CLOUDFLARE_ZONE_ID="c28f8d728b16108415edf9f9115fa9b7"
+GEMEENTE_API=$(gcloud secrets versions access latest --secret="GEMEENTE_API")
 
 # Health Check Config
 HEALTH_CHECK_NAME="lb-check"
@@ -89,3 +90,6 @@ TARGET_CPU_UTILIZATION=0.6
 
 # Branch to pull
 GIT_BRANCH="${GIT_BRANCH:-main}"
+
+# Bucket configuration
+BUCKET_LOCATION=EUROPE-WEST1

@@ -54,12 +54,6 @@ delete_instance_group() {
 delete_firewall_rules() {
   echo "Deleting HTTP firewall rule: $HTTP_FIREWALL_RULE..."
   gcloud compute firewall-rules delete "$HTTP_FIREWALL_RULE" --quiet || echo "Skipping $HTTP_FIREWALL_RULE, not found."
-
-  echo "Deleting HTTPS firewall rule: $HTTPS_FIREWALL_RULE..."
-  gcloud compute firewall-rules delete "$HTTPS_FIREWALL_RULE" --quiet || echo "Skipping $HTTPS_FIREWALL_RULE, not found."
-
-  echo "Deleting health-check firewall rule: $HEALTH_CHECK_RULE..."
-  gcloud compute firewall-rules delete "$HEALTH_CHECK_RULE" --quiet || echo "Skipping $HEALTH_CHECK_RULE, not found."
 }
 
 # Delete CM certificate
@@ -121,6 +115,19 @@ delete_db_password_secret() {
   gcloud secrets delete "$DB_PASSWORD_SECRET" --quiet || echo "Skipping secret $DB_PASSWORD_SECRET"
 }
 
+delete_redis_secret() {
+  echo "Deleting Secret Manager secret: redis-auth-secret"
+  gcloud secrets delete "redis-auth-secret" --quiet \
+    || echo "Skipping secret"
+}
+
+delete_redis_instance() {
+  echo "Deleting Redis instance: redis-instance..."
+  gcloud redis instances delete "redis-instance" \
+    --region=europe-west1 --quiet \
+    || echo "Skipping redis-instance, not found"
+}
+
 echo "Starting destruction of resources..."
 delete_forwarding_rules
 delete_proxies
@@ -138,5 +145,7 @@ delete_storage_bucket
 delete_database
 delete_private_ip_peering
 delete_db_password_secret
+delete_redis_secret
+delete_redis_instance
 
 echo "Resource destruction completed."

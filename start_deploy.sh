@@ -81,14 +81,67 @@ setup_private_ip_peering() {
     gcloud services vpc-peerings list --network="$NETWORK"
 }
 
+create_redis_datastore() {
+  echo "Creating Redis instance..."
+  gcloud redis instances create redis-instance \
+  --tier=basic \
+  --size=1 \
+  --region=europe-west1 \
+  --redis-version=redis_7_0 \
+  --network=default \
+  --connect-mode=PRIVATE_SERVICE_ACCESS \
+  --transit-encryption-mode=SERVER_AUTHENTICATION \
+  --display-name="redis-instance" \
+  --enable-auth \
+  --quiet
+}
+
+extract_redis_info() {
+  echo -n "Waiting for Redis to be ready"
+  until gcloud redis instances describe redis-instance \
+    --region=europe-west1 \
+    --format="get(state)" \
+    | grep -q READY; do
+    echo -n .
+    sleep 5
+  done
+  echo "Redis is Ready!"
+
+  REDIS_HOST=$(gcloud redis instances describe redis-instance \
+    --region=europe-west1 \
+    --format="get(host)")
+  REDIS_PORT=$(gcloud redis instances describe redis-instance \
+    --region=europe-west1 \
+    --format="get(port)")
+
+  REDIS_AUTH=$(gcloud redis instances get-auth-string redis-instance \
+    --region=europe-west1 \
+    --format="value(authString)")
+  
+  echo "Redis available at $REDIS_HOST:$REDIS_PORT"
+}
+
+store_redis_secret() {
+  if ! gcloud secrets describe redis-auth-secret &>/dev/null; then
+    echo -n "$REDIS_AUTH" | \
+      gcloud secrets create redis-auth-secret \
+        --data-file=- \
+        --replication-policy="automatic"
+    echo "Created Secret Manager secret “redis-auth-secret”"
+  else
+    echo "Secret Manager already has “redis-auth-secret”, skipping"
+  fi
+}
+
 create_instance_template() {
     echo "Creating VM instance template for Managed Instance Group..."
     gcloud compute instance-templates create "$INSTANCE_TEMPLATE_NAME" \
         --machine-type=$MACHINE_TYPE \
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
+        --scopes=https://www.googleapis.com/auth/cloud-platform \
         --metadata-from-file startup-script=startup.sh \
-        --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}" \
+        --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}" \
         --tags=$TARGET_TAG || echo "Error during creation of instance template, attempting to skip and continue"
         #|| handle_error "Failed to create instance template."
 }
@@ -448,6 +501,9 @@ main() {
   check_gcloud_installation
   enable_apis
   setup_private_ip_peering
+  create_redis_datastore
+  extract_redis_info
+  store_redis_secret
   create_bucket
   create_database_instance
 

@@ -15,7 +15,7 @@ setup_internal_logging() {
 update_packages() {
     echo "Updating packages and installing necessary tools..."
     sudo apt-get update
-    sudo apt-get install -y apt-transport-https ca-certificates curl gnupg unzip git nodejs npm
+    sudo apt-get install -y apt-transport-https ca-certificates curl gnupg unzip git nodejs npm jq
 }
 # 1)
 
@@ -47,19 +47,35 @@ retrieve_metadata() {
     GEMINI_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemini-token)
     GIT_BRANCH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/git-branch)
     GEMEENTE_API=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemeente-api)
-    # PROJECT_ID=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/project-id)
+    REDIS_HOST=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-host)
+    REDIS_PORT=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-port)
+    # TODO: redis auth token naar secret manager verhuizen (denk best met een IAM service account)
+    REDIS_AUTH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-auth)
+    ACCESS_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
+    | jq -r .access_token)
+    PROJECT_ID=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)
+    CA_PEM=$(curl -s \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  "https://redis.googleapis.com/v1/projects/${PROJECT_ID}/locations/europe-west1/instances/redis-instance" \
+  | jq -r '.serverCaCerts[0].cert')
     # REGION=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/region)
     # SQL_INSTANCE_NAME=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-instance-name)
     echo "Ophalen van Cloud SQL IP adres uit metadata..."
     SQL_IP=$(curl -s -H "Metadata-Flavor: Google" \
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip)
     export ConnectionStrings__BurgerPanelDbContextConnection="Host=${SQL_IP};Database=BurgerPanels;Port=5432;Username=appuser;Password=${SQL_PASSWORD}"
+    
     echo "Cloud SQL IP retrieved from metadata: $SQL_IP"
     echo ">>> Raw metadata/sql-ip: <<<"
     curl -v -H "Metadata-Flavor: Google" \
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip || true
     echo ">>> Derived SQL_IP variable: [$SQL_IP]"
 
+    echo "${CA_PEM}" > /tmp/redis-server-ca.pem
+    sudo mv /tmp/redis-server-ca.pem /usr/local/share/ca-certificates/redis-memorystore-ca.crt
+    sudo update-ca-certificates
+
+    export REDIS__Configuration="$REDIS_HOST:$REDIS_PORT,password=$REDIS_AUTH,ssl=True,abortConnect=False"
     echo "Necessary data was collected."
     
 }
@@ -71,12 +87,11 @@ write_env_file() {
     local envfile=/etc/ui-mvc/environment
     sudo tee "$envfile" > /dev/null <<EOF
 ConnectionStrings__BurgerPanelDbContextConnection=$ConnectionStrings__BurgerPanelDbContextConnection
+REDIS__Configuration=$REDIS__Configuration
 RESEND_TOKEN=$RESEND_TOKEN
 GEMINI_TOKEN=$GEMINI_TOKEN
 GEMEENTE_API=$GEMEENTE_API
-# any other vars you need…
 EOF
-
     sudo chmod 600 "$envfile"
 }
 
@@ -84,13 +99,12 @@ clone_dev_repository() {
     echo "Cloning Git repository..."
     REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
     CLONE_DIR="/home/$(whoami)/dotnet"
-    git clone --branch "$GIT_BRANCH" "$REPO_HTTPS_URL" "$CLONE_DIR"
+    git clone --branch Jules_Branch "$REPO_HTTPS_URL" "$CLONE_DIR"
 }
 
 adjust_package_json() {
     echo "Final adjustments before building..."
     cd $CLONE_DIR/UI-MVC/ClientApp
-    ASPNETCORE_ENVIRONMENT="Development"
     mv Package.json package.json
 }
 
@@ -134,7 +148,7 @@ User=$svc_user
 Group=$svc_user
 WorkingDirectory=$publish_dir
 EnvironmentFile=/etc/ui-mvc/environment
-Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_ENVIRONMENT=Development
 ExecStart=/usr/bin/dotnet UI-MVC.dll --urls http://0.0.0.0:80
 Restart=always
 RestartSec=10

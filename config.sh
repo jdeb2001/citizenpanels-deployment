@@ -14,7 +14,7 @@ CURRENT_ACCOUNT=$(gcloud config get-value account)
 NETWORK='default'
 SERVICE="servicenetworking.googleapis.com"
 RANGE_NAME="google-managed-services-default"
-CIDR="10.10.0.0/24"
+CIDR="10.10.0.0/16"
 
 # retrieve deploy token secrets from secret manager
 DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
@@ -93,3 +93,12 @@ GIT_BRANCH="${GIT_BRANCH:-main}"
 
 # Bucket configuration
 BUCKET_LOCATION=EUROPE-WEST1
+
+# Redis configuration
+REDIS_INSTANCE_NAME="redis-instance"
+REDIS_TIER=basic
+REDIS_SIZE=1
+REDIS_REGION=europe-west1
+REDIS_VERSION=redis_7_0
+REDIS_CONNECT_MODE=DIRECT_PEERING
+REDIS_DISPLAY_NAME="redis-instance"

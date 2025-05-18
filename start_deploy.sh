@@ -82,15 +82,14 @@ setup_private_ip_peering() {
 }
 
 create_redis_datastore() {
-  echo "Creating Redis instance..."
-  gcloud redis instances create redis-instance \
-  --tier=basic \
-  --size=1 \
-  --region=europe-west1 \
-  --redis-version=redis_7_0 \
+  echo "Creating Redis instance $REDIS_INSTANCE_NAME..."
+  gcloud redis instances create $REDIS_INSTANCE_NAME \
+  --tier=$REDIS_TIER \
+  --size=$REDIS_SIZE \
+  --region=$REDIS_REGION \
+  --redis-version=$REDIS_VERSION \
   --network=default \
   --connect-mode=PRIVATE_SERVICE_ACCESS \
-  --transit-encryption-mode=SERVER_AUTHENTICATION \
   --display-name="redis-instance" \
   --enable-auth \
   --quiet
@@ -140,6 +139,7 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --scopes=https://www.googleapis.com/auth/cloud-platform \
+        --service-account=bucket-service@ip1-deployment-451218.iam.gserviceaccount.com \
         --metadata-from-file startup-script=startup.sh \
         --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}" \
         --tags=$TARGET_TAG || echo "Error during creation of instance template, attempting to skip and continue"
@@ -248,11 +248,6 @@ create_backend() {
 
     gcloud compute url-maps create url-map \
         --default-service=$BACKEND_SERVICE_NAME
-
-    gcloud compute backend-services update $BACKEND_SERVICE_NAME \
-      --global \
-      --session-affinity=CLIENT_IP
-      #TODO: is session affinity nog nodig?
 }
 
 create_http_proxy() {

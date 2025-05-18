@@ -36,7 +36,7 @@ DB_EDITION=ENTERPRISE
 DB_PASSWORD_SECRET="burgerpanel-db-password"
 
 # HTTPS config
-CERTIFICATE_NAME="wildcard-cert"
+CERTIFICATE_NAME="citizenpanel-cert"
 ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
 TARGET_TAG='webserver'
@@ -46,9 +46,6 @@ INSTANCE_GROUP_ZONE="europe-west1-b"
 INSTANCE_TEMPLATE_NAME="vm-instance"
 INSTANCE_GROUP_SIZE=3
 BASE_INSTANCE_NAME="dotnet-group"
-
-# Storage config
-BUCKET_NAME="kdg-noname-11-bucket"
 
 # DNS config
 DNS_NAME="citizenpanel.net"
@@ -93,6 +90,7 @@ GIT_BRANCH="${GIT_BRANCH:-main}"
 
 # Bucket configuration
 BUCKET_LOCATION=EUROPE-WEST1
+BUCKET_NAME="kdg-noname-11-bucket"
 
 # Redis configuration
 REDIS_INSTANCE_NAME="redis-instance"
@@ -100,5 +98,5 @@ REDIS_TIER=basic
 REDIS_SIZE=1
 REDIS_REGION=europe-west1
 REDIS_VERSION=redis_7_0
-REDIS_CONNECT_MODE=DIRECT_PEERING
+REDIS_CONNECT_MODE=PRIVATE_SERVICE_ACCESS
 REDIS_DISPLAY_NAME="redis-instance"

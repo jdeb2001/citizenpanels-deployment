@@ -64,6 +64,8 @@ retrieve_metadata() {
     SQL_IP=$(curl -s -H "Metadata-Flavor: Google" \
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip)
     export ConnectionStrings__BurgerPanelDbContextConnection="Host=${SQL_IP};Database=BurgerPanels;Port=5432;Username=appuser;Password=${SQL_PASSWORD}"
+    export GCloud__ProjectId=ip1-deployment
+    export GCloud__Storage__BucketName=kdg-noname-11-bucket
     
     echo "Cloud SQL IP retrieved from metadata: $SQL_IP"
     echo ">>> Raw metadata/sql-ip: <<<"
@@ -71,11 +73,11 @@ retrieve_metadata() {
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip || true
     echo ">>> Derived SQL_IP variable: [$SQL_IP]"
 
-    echo "${CA_PEM}" > /tmp/redis-server-ca.pem
-    sudo mv /tmp/redis-server-ca.pem /usr/local/share/ca-certificates/redis-memorystore-ca.crt
-    sudo update-ca-certificates
+    # echo "${CA_PEM}" > /tmp/redis-server-ca.pem
+    # sudo mv /tmp/redis-server-ca.pem /usr/local/share/ca-certificates/redis-memorystore-ca.crt
+    # sudo update-ca-certificates
 
-    export REDIS__Configuration="$REDIS_HOST:$REDIS_PORT,password=$REDIS_AUTH,ssl=True,abortConnect=False"
+    export REDIS__Configuration="$REDIS_HOST:$REDIS_PORT,password=$REDIS_AUTH,abortConnect=False"
     echo "Necessary data was collected."
     
 }
@@ -87,6 +89,8 @@ write_env_file() {
     local envfile=/etc/ui-mvc/environment
     sudo tee "$envfile" > /dev/null <<EOF
 ConnectionStrings__BurgerPanelDbContextConnection=$ConnectionStrings__BurgerPanelDbContextConnection
+GCloud__ProjectId=$GCloud__ProjectId
+GCloud__Storage__BucketName=$GCloud__Storage__BucketName
 REDIS__Configuration=$REDIS__Configuration
 RESEND_TOKEN=$RESEND_TOKEN
 GEMINI_TOKEN=$GEMINI_TOKEN
@@ -148,7 +152,7 @@ User=$svc_user
 Group=$svc_user
 WorkingDirectory=$publish_dir
 EnvironmentFile=/etc/ui-mvc/environment
-Environment=ASPNETCORE_ENVIRONMENT=Development
+Environment=ASPNETCORE_ENVIRONMENT=Production
 ExecStart=/usr/bin/dotnet UI-MVC.dll --urls http://0.0.0.0:80
 Restart=always
 RestartSec=10

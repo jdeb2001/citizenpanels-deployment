@@ -4,9 +4,6 @@ set -e
 # Load configuration
 source ./config.sh
 
-# Retrieve GCP project
-PROJECT_ID=$(gcloud config get-value project)
-
 # Delete forwarding rules
 delete_forwarding_rules() {
   echo "Deleting HTTP forwarding rule: $HTTP_FORWARDING_RULE_NAME..."

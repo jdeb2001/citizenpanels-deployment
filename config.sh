@@ -1,6 +1,9 @@
 #!/bin/bash
 # TODO: configuratie afsplitsen naar aparte config.sh file
-PROJECT_ID=$(gcloud config get-value project)
+PROJECT_ID='ip1-deployment3'
+PROJECT_NAME="Deployment CitizenPanel"
+BILLING_ACCOUNT_ID="01D386-359298-8E53F3"
+ORGANIZATION_ID="121645446631"
 ZONE='europe-west1-b'
 REGION='europe-west1'
 VM_NAME='dotnet-vm'
@@ -15,15 +18,6 @@ NETWORK='default'
 SERVICE="servicenetworking.googleapis.com"
 RANGE_NAME="google-managed-services-default"
 CIDR="10.10.0.0/16"
-
-# retrieve deploy token secrets from secret manager
-DEPLOY_USER=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_USER")
-DEPLOY_TOKEN=$(gcloud secrets versions access latest --secret="GITLAB_DEPLOY_TOKEN")
-RESEND_TOKEN=$(gcloud secrets versions access latest --secret="RESEND_TOKEN")
-CLOUDFLARE_TOKEN=$(gcloud secrets versions access latest --secret="CLOUDFLARE_TOKEN")
-GEMINI_TOKEN="$(gcloud secrets versions access latest --secret="GEMINI_TOKEN")"
-CLOUDFLARE_ZONE_ID="c28f8d728b16108415edf9f9115fa9b7"
-GEMEENTE_API=$(gcloud secrets versions access latest --secret="GEMEENTE_API")
 
 # Health Check Config
 HEALTH_CHECK_NAME="lb-check"
@@ -90,7 +84,9 @@ GIT_BRANCH="${GIT_BRANCH:-main}"
 
 # Bucket configuration
 BUCKET_LOCATION=EUROPE-WEST1
-BUCKET_NAME="kdg-noname-11-bucket"
+BUCKET_NAME="kdg-noname-11-bucket2"
+SERVICE_ACCOUNT_NAME="bucket-service"
+SERVICE_ACCOUNT_EMAIL="${SERVICE_ACCOUNT_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 
 # Redis configuration
 REDIS_INSTANCE_NAME="redis-instance"

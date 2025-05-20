@@ -7,11 +7,16 @@ source ./gcloud.sh
 source ./helpers.sh
 source ./teamname.sh
 
+set -o allexport
+source ./.env
+set +o allexport
+
 # Enable necessary APIs in the selected Google Cloud project
 enable_apis() {
     echo "Enabling necessary APIs in Google Cloud project..."
     gcloud services enable sqladmin.googleapis.com \
     servicenetworking.googleapis.com \
+    cloudbilling.googleapis.com \
     compute.googleapis.com \
     aiplatform.googleapis.com \
 	  dns.googleapis.com \
@@ -32,6 +37,28 @@ check_prerequisites() {
     echo "Curl not installed, installing now. Enter your password if you are prompted to do so."
     sudo apt-get install curl jq
   fi
+}
+
+create_project() {
+  echo "Creating project $PROJECT_ID"
+  if ! gcloud projects describe "$PROJECT_ID" &>/dev/null; then
+    gcloud projects create "$PROJECT_ID" \
+      --name="$PROJECT_NAME" \
+      ${ORGANIZATION_ID:+--organization="$ORGANIZATION_ID"} \
+      ${FOLDER_ID:+--folder="$FOLDER_ID"}
+  else
+    echo "Project $PROJECT_ID already exists, skipping creation."
+  fi
+
+  echo "➡️  Setting active project to $PROJECT_ID"
+  gcloud config set project "$PROJECT_ID" --quiet
+}
+
+link_billing() {
+  echo "Linking billing account to $PROJECT_ID "
+  gcloud billing projects link "$PROJECT_ID" \
+    --billing-account="$BILLING_ACCOUNT_ID" \
+    --quiet
 }
 
 setup_private_ip_peering() {
@@ -81,6 +108,23 @@ setup_private_ip_peering() {
     gcloud services vpc-peerings list --network="$NETWORK"
 }
 
+create_env_secret() {
+  if gcloud secrets describe dotenv --project="$PROJECT_ID" &>/dev/null; then
+    echo "Adding new version to dotenv…"
+    gcloud secrets versions add dotenv \
+      --data-file=.env \
+      --project="$PROJECT_ID" \
+      --quiet
+  else
+    echo "Creating dotenv secret…"
+    gcloud secrets create dotenv \
+      --data-file=.env \
+      --replication-policy="automatic" \
+      --project="$PROJECT_ID" \
+      --quiet
+  fi
+}
+
 create_redis_datastore() {
   echo "Creating Redis instance $REDIS_INSTANCE_NAME..."
   gcloud redis instances create $REDIS_INSTANCE_NAME \
@@ -92,7 +136,7 @@ create_redis_datastore() {
   --connect-mode=PRIVATE_SERVICE_ACCESS \
   --display-name="redis-instance" \
   --enable-auth \
-  --quiet
+  --quiet || echo "Skipping"
 }
 
 extract_redis_info() {
@@ -132,6 +176,41 @@ store_redis_secret() {
   fi
 }
 
+get_current_caller() {
+  acct=$(gcloud auth list \
+    --filter="status:ACTIVE" \
+    --format="value(account)")
+  if [[ "$acct" == *.gserviceaccount.com ]]; then
+    echo "serviceAccount:${acct}"
+  else
+    echo "user:${acct}"
+  fi
+}
+
+create_bucket_service_account() {
+  echo "Creating Cloud Bucket service account..."
+  if ! gcloud iam service-accounts describe "$SERVICE_ACCOUNT_EMAIL" \
+     --project="$PROJECT_ID" &>/dev/null; then
+
+  echo "Creating service account $SERVICE_ACCOUNT_EMAIL…"
+  gcloud iam service-accounts create "$SERVICE_ACCOUNT_NAME" \
+    --display-name="Bucket Service Account" \
+    --project="$PROJECT_ID" \
+    --quiet
+  else
+  echo "Service account $SERVICE_ACCOUNT_EMAIL already exists."
+  fi
+
+  # temporary, moet dynamisch gebeuren
+  CALLER="$(get_current_caller)"
+  echo "Granting $CALLER the serviceAccountUser role on $SERVICE_ACCOUNT_EMAIL"
+  gcloud iam service-accounts add-iam-policy-binding "$SERVICE_ACCOUNT_EMAIL" \
+  --member="$CALLER" \
+  --role="roles/iam.serviceAccountUser" \
+  --project="$PROJECT_ID" \
+  --quiet
+}
+
 create_instance_template() {
     echo "Creating VM instance template for Managed Instance Group..."
     gcloud compute instance-templates create "$INSTANCE_TEMPLATE_NAME" \
@@ -139,9 +218,9 @@ create_instance_template() {
         --image-family=$IMAGE_TYPE \
         --image-project=$IMAGE_PROJECT \
         --scopes=https://www.googleapis.com/auth/cloud-platform \
-        --service-account=bucket-service@ip1-deployment-451218.iam.gserviceaccount.com \
+        --service-account="$SERVICE_ACCOUNT_EMAIL" \
         --metadata-from-file startup-script=startup.sh \
-        --metadata git-branch="${GIT_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}" \
+        --metadata git-branch="${GIT_BRANCH}",deploy-user="${GITLAB_DEPLOY_USER}",deploy-token="${GITLAB_DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}" \
         --tags=$TARGET_TAG || echo "Error during creation of instance template, attempting to skip and continue"
         #|| handle_error "Failed to create instance template."
 }
@@ -239,7 +318,7 @@ create_backend() {
         --protocol=HTTP \
         --health-checks="$HEALTH_CHECK_NAME"\
         --port-name=http \
-        --global
+        --global || echo "Skipping"
 
     gcloud compute backend-services add-backend $BACKEND_SERVICE_NAME \
         --instance-group="$INSTANCE_GROUP_NAME" \
@@ -494,7 +573,11 @@ main() {
   check_prerequisites
 
   check_gcloud_installation
+  create_project
+  link_billing
   enable_apis
+  create_bucket_service_account
+  create_env_secret
   setup_private_ip_peering
   create_redis_datastore
   extract_redis_info

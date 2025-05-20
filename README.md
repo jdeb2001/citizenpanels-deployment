@@ -1,6 +1,19 @@
 # Team 11 NoName - Deployment Repository
 Deze repository bevat het nodige om een deployment van onze ASP.NET applicatie voor Integratieproject 1 te deployen naar Google Cloud. Hieronder verdere instructies om te helpen met het gebruik van deze scripts.
 
+BELANGRIJK: Voor u begint met deployen, moet u een .env file voorzien lokaal waarin de volgende zaken zich bevinden:
+- GITLAB_DEPLOY_USER: De gebruikersnaam voor de deploy token die u op GitLab maakt.
+- GITLAB_DEPLOY_TOKEN: De deploy token die gebruikt wordt om de gewenste repository binnen te halen en te builden op de Instance Group.
+- RESEND_TOKEN: Een API-key van Resend, de email service die gebruikt wordt in ons project.
+- GEMINI_TOKEN: Een Google Gemini API key.
+- GEMEENTE_API: De API-key verkozen vanuit de gemeente, specifiek voor deze applicatie.
+- CLOUDFLARE_TOKEN: Dit script maakt gebruik van de Cloudflare API om de juiste DNS-records toe te voegen aan het gelinkte Cloudflare domein.
+- CLOUDFLARE_ZONE_ID: De Zone ID die bij uw domein hoort.
+
+Zodra u deze heeft en de .env file in dezelfde directory als de rest van deze bestanden zet, kan u beginnen.
+
+# Scripts
+
 De belangrijkste scripts zijn de volgende 2:
 
 ## Applicatie deployen (start_deploy.sh)
@@ -9,8 +22,6 @@ Om te beginnen met de applicatie te deployen, kan u start_deploy.sh oproepen van
 ```
 ./start_deploy.sh
 ```
-
-Let er wel op dat het script gebruik maakt van de Google Cloud Secret Manager voor bepaalde belangrijke API keys hierin te zetten. Indien deze scripts naar een andere omgeving geplaatst worden, moet hier wel rekening mee gehouden worden.
 
 ## Deployment verwijderen (destroy.sh)
 Indien u de configuraties die gedaan zijn geweest door het start_deploy script wilt verwijderen kan u destroy.sh oproepen om deze configuraties ongedaan te maken. 

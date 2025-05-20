@@ -10,18 +10,20 @@ BELANGRIJK: Voor u begint met deployen, moet u een .env file voorzien lokaal waa
 - CLOUDFLARE_TOKEN: Dit script maakt gebruik van de Cloudflare API om de juiste DNS-records toe te voegen aan het gelinkte Cloudflare domein.
 - CLOUDFLARE_ZONE_ID: De Zone ID die bij uw domein hoort.
 
-Zodra u deze heeft en de .env file in dezelfde directory als de rest van deze bestanden zet, kan u beginnen.
+Zodra u deze heeft en de .env file in dezelfde directory als de rest van deze bestanden zet, moet u ook nog zien dat u een Google Cloud Billing Account voorzien heeft in uw Google-account. U zal dan de ID van deze Billing Account uit de console moeten halen en in config.sh de BILLING_ACCOUNT_ID veranderen naar de gewenste account. Eens u dit gedaan heeft, kan u beginnen met deployen.
 
 # Scripts
 
 De belangrijkste scripts zijn de volgende 2:
 
 ## Applicatie deployen (start_deploy.sh)
-Om te beginnen met de applicatie te deployen, kan u start_deploy.sh oproepen vanuit de terminal. Het script zal indien nodig ook Google Cloud CLI en verdere nodige dependencies zoals curl en jq op je machine installeren indien dat nog niet gebeurd is, en voert alle nodige stappen uit om een succesvolle deployment uit te voeren.
+Om te beginnen met de applicatie te deployen, kan u start_deploy.sh oproepen vanuit de terminal, als volgt:
 
 ```
 ./start_deploy.sh
 ```
+Het script zal controleren of het project dat u wilt gebruiken, al bestaat of niet. Indien dit niet het geval is, zal een nieuw project aangemaakt worden, en zal de geselecteerde billing account aan dit project gekoppeld worden. Als het project al wel bestaat, zal de gekozen billing account gewoon toegevoegd worden aan dit project.
+Het script zal indien nodig ook Google Cloud CLI en verdere nodige dependencies zoals curl en jq op je machine installeren indien dat nog niet gebeurd is, en voert alle nodige stappen uit om een succesvolle deployment uit te voeren: van het creëren van privé IP adressen voor gebruik op Google Cloud, tot het automatisch updaten van DNS-records op Cloudflare.
 
 ## Deployment verwijderen (destroy.sh)
 Indien u de configuraties die gedaan zijn geweest door het start_deploy script wilt verwijderen kan u destroy.sh oproepen om deze configuraties ongedaan te maken. 

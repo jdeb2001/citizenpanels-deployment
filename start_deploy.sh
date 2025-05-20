@@ -220,7 +220,7 @@ create_instance_template() {
         --scopes=https://www.googleapis.com/auth/cloud-platform \
         --service-account="$SERVICE_ACCOUNT_EMAIL" \
         --metadata-from-file startup-script=startup.sh \
-        --metadata git-branch="${GIT_BRANCH}",deploy-user="${GITLAB_DEPLOY_USER}",deploy-token="${GITLAB_DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}" \
+        --metadata git-branch="${GIT_BRANCH}",deploy-user="${GITLAB_DEPLOY_USER}",deploy-token="${GITLAB_DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}",deelgemeente-api="${DEELGEMEENTE_API}" \
         --tags=$TARGET_TAG || echo "Error during creation of instance template, attempting to skip and continue"
         #|| handle_error "Failed to create instance template."
 }
@@ -564,6 +564,47 @@ update_cloudflare_dns() {
   fi
 }
 
+update_cloudflare_dns_challenge() {
+  local rec
+  rec=$(gcloud certificate-manager dns-authorizations describe "$DNS_AUTH_NAME" \
+    --location=global \
+    --format="value(dnsResourceRecord.name,dnsResourceRecord.type,dnsResourceRecord.data)")
+
+  local name type data
+  read -r name type data <<< "$rec"
+
+  echo "Upserting DNS challenge CNAME: $name -> $data"
+
+  local existing
+  existing=$(curl -s -X GET "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records?type=${type}&name=${name}" \
+    -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+    -H "Content-Type: application/json" \
+    | jq -r '.result[0].id')
+
+  
+  local payload
+  payload=$( jq -nc \
+    --arg type "$type" \
+    --arg name "$name" \
+    --arg content "$data" \
+    '{type: $type, name: $name, content: $content, ttl: 120, proxied: false}' )
+
+
+  if [[ -n "$existing" && "$existing" != "null" ]]; then
+    curl -s -X PUT "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records/${existing}" \
+      -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+      -H "Content-Type: application/json" \
+      --data "$payload" \
+      | jq -r '.success'
+  else
+    curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records" \
+      -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+      -H "Content-Type: application/json" \
+      --data "$payload" \
+      | jq -r '.success'
+  fi
+}
+
 
 main() {
   echo "Starting deployment..."
@@ -598,6 +639,7 @@ main() {
 
   ensure_dns_zone
   create_dns_authorization
+  update_cloudflare_dns_challenge
   create_ssl_certificate
 
   create_certificate_map

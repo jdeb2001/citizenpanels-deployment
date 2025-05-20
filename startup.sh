@@ -47,6 +47,7 @@ retrieve_metadata() {
     GEMINI_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemini-token)
     GIT_BRANCH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/git-branch)
     GEMEENTE_API=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/gemeente-api)
+    DEELGEMEENTE_API=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deelgemeente-api)
     REDIS_HOST=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-host)
     REDIS_PORT=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-port)
     # TODO: redis auth token naar secret manager verhuizen (denk best met een IAM service account)
@@ -95,6 +96,7 @@ REDIS__Configuration=$REDIS__Configuration
 RESEND_TOKEN=$RESEND_TOKEN
 GEMINI_TOKEN=$GEMINI_TOKEN
 GEMEENTE_API=$GEMEENTE_API
+DEELGEMEENTE_API=$DEELGEMEENTE_API
 EOF
     sudo chmod 600 "$envfile"
 }
@@ -103,7 +105,7 @@ clone_dev_repository() {
     echo "Cloning Git repository..."
     REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
     CLONE_DIR="/home/$(whoami)/dotnet"
-    git clone "$REPO_HTTPS_URL" "$CLONE_DIR"
+    git clone --branch Jules_Branch "$REPO_HTTPS_URL" "$CLONE_DIR"
 }
 
 adjust_package_json() {

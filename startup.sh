@@ -4,20 +4,10 @@ set -x
 # 0) set HOME variable as /root
 export HOME=/root
 
-# systemd service ipv dotnet UI-MVC
-# niet als root draaien, kan je doen door systemd service te gebruiken
-
 setup_internal_logging() {
     exec > /var/log/startup-script.log 2>&1
     echo "Startup script initiated at $(date)"
 }
-
-update_packages() {
-    echo "Updating packages and installing necessary tools..."
-    sudo apt-get update
-    sudo apt-get install -y apt-transport-https ca-certificates curl gnupg unzip git nodejs npm jq
-}
-# 1)
 
 add_microsoft_package_repo() {
     echo "Adding Microsoft package repository and installing the .NET runtime..."
@@ -27,15 +17,11 @@ add_microsoft_package_repo() {
     echo "deb [arch=amd64] https://packages.microsoft.com/repos/microsoft-debian-bookworm-prod bookworm main" | sudo tee /etc/apt/sources.list.d/microsoft-prod.list
 }
 
-install_dotnet_runtime() {
-    sudo apt-get update
-    sudo apt-get install -y aspnetcore-runtime-8.0 dotnet-sdk-8.0
-}
 
-configure_ip_tables() {
-    echo "Configuring IP tables..."
-    # sudo iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-port 5000
-    # sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-port 5001
+update_packages() {
+    echo "Updating packages and installing necessary tools..."
+    sudo apt-get update
+    sudo apt-get install -y apt-transport-https ca-certificates curl gnupg unzip git nodejs npm jq aspnetcore-runtime-8.0 dotnet-sdk-8.0
 }
 
 retrieve_metadata() {
@@ -108,23 +94,10 @@ clone_dev_repository() {
     git clone --branch Jules_Branch "$REPO_HTTPS_URL" "$CLONE_DIR"
 }
 
-adjust_package_json() {
-    echo "Final adjustments before building..."
-    cd $CLONE_DIR/UI-MVC/ClientApp
-    mv Package.json package.json
-}
-
 build_application() {
     echo "Building the .NET application..."
     cd "$CLONE_DIR"
     dotnet publish --configuration Release
-}
-
-run_application() {
-    echo "Starting the .NET application..."
-    cd "$CLONE_DIR/UI-MVC/bin/Release/net8.0/publish"
-    dotnet UI-MVC.dll --urls "http://0.0.0.0:5000"
-    
 }
 
 install_systemd_service() {
@@ -135,7 +108,8 @@ install_systemd_service() {
 
     echo "Creating service user..."
     if ! id -u $svc_user >/dev/null 2>&1; then
-        sudo useradd -r -M -s /usr/sbin/nologin -U $svc_user 
+        sudo useradd -r -m -d /home/ui-mvc -s /usr/sbin/nologin -U $svc_user
+        sudo chmod 700 /home/ui-mvc 
     fi
 
     echo "Chown publish dir to $svc_user"
@@ -172,15 +146,11 @@ EOF
 }
 
 setup_internal_logging
-update_packages
 add_microsoft_package_repo
-install_dotnet_runtime
-# configure_ip_tables
+update_packages
 retrieve_metadata
 write_env_file
 clone_dev_repository
-adjust_package_json
 build_application
 install_systemd_service
-#run_application
-echo "Startup script voltooid"
+echo "Startup script completed."

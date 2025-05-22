@@ -2,6 +2,7 @@
 
 # load PROJECT_ID, ZONE, INSTANCE_GROUP_NAME, etc.
 source ./config.sh
+source ./.env
 
 sanitize_branch() {
     echo "$1" \
@@ -27,8 +28,23 @@ get_cloud_sql_ip() {
     echo "Retrieving Cloud SQL private IP for $SQL_INSTANCE_NAME..."
 
     SQL_IP=$(gcloud sql instances describe $SQL_INSTANCE_NAME \
-           --format='value(ipAddresses[2].ipAddress)')
+           --format='value(ipAddresses[1].ipAddress)')
     echo "SQL IP: $SQL_IP"
+}
+
+get_redis_info() {
+    echo "Retrieving Redis info..."
+    REDIS_HOST=$(gcloud redis instances describe "$REDIS_INSTANCE_NAME" \
+        --region="$REDIS_REGION" \
+        --format="value(host)")
+    REDIS_PORT=$(gcloud redis instances describe "$REDIS_INSTANCE_NAME" \
+        --region="$REDIS_REGION" \
+        --format='value(port)')
+    REDIS_AUTH=$(gcloud redis instances get-auth-string "$REDIS_INSTANCE_NAME" \
+        --region="$REDIS_REGION" \
+        --format="value(authString)")
+    
+    echo "Redis info: $REDIS_HOST:$REDIS_PORT with auth: $REDIS_AUTH"
 }
 
 create_new_instance_template_for_branch() {
@@ -37,23 +53,27 @@ create_new_instance_template_for_branch() {
         --machine-type="$MACHINE_TYPE" \
         --image-family="$IMAGE_TYPE" \
         --image-project="$IMAGE_PROJECT" \
+        --service-account="$SERVICE_ACCOUNT_EMAIL" \
         --metadata-from-file startup-script=startup.sh \
-        --metadata git-branch="${RAW_BRANCH}",deploy-user="${DEPLOY_USER}",deploy-token="${DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}" \
+        --metadata git-branch="${RAW_BRANCH}",deploy-user="${GITLAB_DEPLOY_USER}",deploy-token="${GITLAB_DEPLOY_TOKEN}",sql-ip="${SQL_IP}",sql-password="${DB_PASSWORD}",resend-token="${RESEND_TOKEN}",gemini-token="${GEMINI_TOKEN}",gemeente-api="${GEMEENTE_API}",redis-host="${REDIS_HOST}",redis-port="${REDIS_PORT}",redis-auth="${REDIS_AUTH}",deelgemeente-api="${DEELGEMEENTE_API}"\
         --tags="$TARGET_TAG"
 }
 
 point_instance_group_to_template() {
     echo "Pointing Instance Group $INSTANCE_GROUP_NAME to template $NEW_TEMPLATE..."
     gcloud compute instance-groups managed set-instance-template "$INSTANCE_GROUP_NAME" \
-        --zone="$ZONE" \
+        --region="$REGION" \
         --template="$NEW_TEMPLATE"
 }
 
 rolling_restart() {
-    echo "Starting rolling restart of MIG '$INSTANCE_GROUP_NAME' in zone '$ZONE'…"
+    echo "Starting rolling restart of MIG '$INSTANCE_GROUP_NAME' in region '$REGION'…"
 
-    gcloud compute instance-groups managed rolling-action restart "$INSTANCE_GROUP_NAME" \
-        --zone="$ZONE" \
+    gcloud compute instance-groups managed rolling-action start-update "$INSTANCE_GROUP_NAME" \
+        --region="$REGION" \
+        --version template="$NEW_TEMPLATE" \
+        --max-surge=3 \
+        --max-unavailable=0
 
     echo "Rolling restart kicked off with new branch $RAW_BRANCH. Each VM will reboot (running startup.sh) and pull the latest 'main'. It can take a few minutes for the application to become fully functional again."
 }
@@ -64,6 +84,7 @@ NEW_TEMPLATE="${INSTANCE_TEMPLATE_NAME}-${SAFE_BRANCH}"
 
 get_db_password
 get_cloud_sql_ip
+get_redis_info
 create_new_instance_template_for_branch
 point_instance_group_to_template
 rolling_restart

@@ -27,6 +27,7 @@ DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
 DB_VERSION=POSTGRES_16
 DB_EDITION=ENTERPRISE
+DB_USER_NAME="appuser"
 DB_PASSWORD_SECRET="burgerpanel-db-password"
 
 # HTTPS config
@@ -92,7 +93,10 @@ SERVICE_ACCOUNT_EMAIL="${SERVICE_ACCOUNT_NAME}@${PROJECT_ID}.iam.gserviceaccount
 REDIS_INSTANCE_NAME="redis-instance"
 REDIS_TIER=basic
 REDIS_SIZE=1
-REDIS_REGION=europe-west1
 REDIS_VERSION=redis_7_0
 REDIS_CONNECT_MODE=PRIVATE_SERVICE_ACCESS
 REDIS_DISPLAY_NAME="redis-instance"
+REDIS_AUTH_SECRET="redis-auth-secret"
+
+# Secret .env
+DOTENV_SECRET_NAME="dotenv"

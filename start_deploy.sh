@@ -1,5 +1,39 @@
 #!/bin/bash
 
+CUSTOM_DB_PASSWORD=""
+AUTO_GEN=true
+
+usage() {
+  cat <<EOF
+  Usage: $0 [-p PASSWORD] [-h]
+
+    -p, --password   Specify your own DB password (instead of random)
+    -h, --help       Show this help message
+EOF
+exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -p|--password)
+      if [[ -n "${2-}" ]]; then
+        CUSTOM_DB_PASSWORD="$2"
+        AUTO_GEN=false
+        shift 2
+      else
+        echo "Error: --password requires an argument."
+        usage
+      fi
+      ;;
+    -h|--help)
+      usage
+      ;;
+    *)
+      echo "Unknown option: $1"
+      usage
+      ;;
+  esac
+done
 ### START_DEPLOYMENT SCRIPT
 # First source the extra files, such as config.sh, for extra methods + configured variables
 source ./config.sh
@@ -109,15 +143,15 @@ setup_private_ip_peering() {
 }
 
 create_env_secret() {
-  if gcloud secrets describe dotenv --project="$PROJECT_ID" &>/dev/null; then
-    echo "Adding new version to dotenv…"
+  if gcloud secrets describe $DOTENV_SECRET_NAME --project="$PROJECT_ID" &>/dev/null; then
+    echo "Adding new version to $DOTENV_SECRET_NAME…"
     gcloud secrets versions add dotenv \
       --data-file=.env \
       --project="$PROJECT_ID" \
       --quiet
   else
     echo "Creating dotenv secret…"
-    gcloud secrets create dotenv \
+    gcloud secrets create $DOTENV_SECRET_NAME \
       --data-file=.env \
       --replication-policy="automatic" \
       --project="$PROJECT_ID" \
@@ -130,19 +164,19 @@ create_redis_datastore() {
   gcloud redis instances create $REDIS_INSTANCE_NAME \
   --tier=$REDIS_TIER \
   --size=$REDIS_SIZE \
-  --region=$REDIS_REGION \
+  --region=$REGION \
   --redis-version=$REDIS_VERSION \
   --network=default \
   --connect-mode=PRIVATE_SERVICE_ACCESS \
-  --display-name="redis-instance" \
+  --display-name="$REDIS_INSTANCE_NAME" \
   --enable-auth \
   --quiet || echo "Skipping"
 }
 
 extract_redis_info() {
   echo -n "Waiting for Redis to be ready"
-  until gcloud redis instances describe redis-instance \
-    --region=europe-west1 \
+  until gcloud redis instances describe $REDIS_INSTANCE_NAME \
+    --region=$REGION \
     --format="get(state)" \
     | grep -q READY; do
     echo -n .
@@ -150,29 +184,29 @@ extract_redis_info() {
   done
   echo "Redis is Ready!"
 
-  REDIS_HOST=$(gcloud redis instances describe redis-instance \
-    --region=europe-west1 \
+  REDIS_HOST=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
+    --region=$REGION \
     --format="get(host)")
-  REDIS_PORT=$(gcloud redis instances describe redis-instance \
-    --region=europe-west1 \
+  REDIS_PORT=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
+    --region=$REGION \
     --format="get(port)")
 
-  REDIS_AUTH=$(gcloud redis instances get-auth-string redis-instance \
-    --region=europe-west1 \
+  REDIS_AUTH=$(gcloud redis instances get-auth-string $REDIS_INSTANCE_NAME \
+    --region=$REGION \
     --format="value(authString)")
   
   echo "Redis available at $REDIS_HOST:$REDIS_PORT"
 }
 
 store_redis_secret() {
-  if ! gcloud secrets describe redis-auth-secret &>/dev/null; then
+  if ! gcloud secrets describe $REDIS_AUTH_SECRET &>/dev/null; then
     echo -n "$REDIS_AUTH" | \
-      gcloud secrets create redis-auth-secret \
+      gcloud secrets create $REDIS_AUTH_SECRET \
         --data-file=- \
         --replication-policy="automatic"
-    echo "Created Secret Manager secret “redis-auth-secret”"
+    echo "Created Secret Manager secret $REDIS_AUTH_SECRET"
   else
-    echo "Secret Manager already has “redis-auth-secret”, skipping"
+    echo "Secret Manager already has $REDIS_AUTH_SECRET, skipping"
   fi
 }
 
@@ -201,7 +235,6 @@ create_bucket_service_account() {
   echo "Service account $SERVICE_ACCOUNT_EMAIL already exists."
   fi
 
-  # temporary, moet dynamisch gebeuren
   CALLER="$(get_current_caller)"
   echo "Granting $CALLER the serviceAccountUser role on $SERVICE_ACCOUNT_EMAIL"
   gcloud iam service-accounts add-iam-policy-binding "$SERVICE_ACCOUNT_EMAIL" \
@@ -325,7 +358,7 @@ create_backend() {
         --instance-group-region="$REGION" \
         --global
 
-    gcloud compute url-maps create url-map \
+    gcloud compute url-maps create $URL_MAP \
         --default-service=$BACKEND_SERVICE_NAME
 }
 
@@ -412,23 +445,40 @@ until SQL_IP=$(
   sleep 5
 done
 echo " done."   
-
-
 echo "Cloud SQL private IP: $SQL_IP"
-
 }
 
 create_db_password_secret() {
-  if gcloud secrets describe burgerpanel-db-password &>/dev/null; then
-    echo "Database secret already exists. Skipping this step."
+  echo "Setting up database password secret $DB_PASSWORD_SECRET..."
+  if ! $AUTO_GEN; then
+    echo "Using custom-supplied password"
+    DB_PASSWORD="$CUSTOM_DB_PASSWORD"
+  else
+    echo "No password was supplied. A password for the app will be auto-generated."
+    DB_PASSWORD=""
+  fi
+  if gcloud secrets describe $DB_PASSWORD_SECRET &>/dev/null; then
+    if ! $AUTO_GEN; then
+      echo "Secret exists, adding new version with custom password."
+      echo -n "$DB_PASSWORD" | \
+        gcloud secrets versions add $DB_PASSWORD_SECRET \
+          --data-file=- \
+          --quiet
+    else
+      echo "Database secret already exists. Skipping this step."
+    fi
   else 
-    echo "Database secret does not exist yet. Creating..."
-    DB_PASSWORD="$(openssl rand -base64 18)"
+    if $AUTO_GEN; then
+      echo "No secret found: generating random password and creating the secret."
+      DB_PASSWORD="$(openssl rand -base64 18)"
+    else
+      echo "No secret found: creating with custom password."
+    fi
     echo -n "$DB_PASSWORD" | \
-      gcloud secrets create burgerpanel-db-password \
+      gcloud secrets create $DB_PASSWORD_SECRET \
         --data-file=- \
         --replication-policy="automatic"
-    echo "Secret burgerpanel-db-password created"
+    echo "Secret $DB_PASSWORD_SECRET created"
   fi
 
   DB_PASSWORD=$(gcloud secrets versions access latest --secret="burgerpanel-db-password")
@@ -440,11 +490,11 @@ create_database_in_instance() {
    --instance="$SQL_INSTANCE_NAME" \
    --quiet || echo "Database already exists, skipping."
   if gcloud sql users list --instance="$SQL_INSTANCE_NAME" \
-    --filter="name:appuser" --format="value(name)" | grep -q .; then
-      echo "SQL user appuser already exists. Password will remain unchanged."
+    --filter="name:$DB_USER_NAME" --format="value(name)" | grep -q .; then
+      echo "SQL user $DB_USER_NAME already exists. Password will remain unchanged."
   else
-    echo "Creating appuser on instance $SQL_INSTANCE_NAME..."
-    gcloud sql users create appuser \
+    echo "Creating $DB_USER_NAME on instance $SQL_INSTANCE_NAME..."
+    gcloud sql users create $DB_USER_NAME \
       --instance="$SQL_INSTANCE_NAME" \
       --host='%' \
       --password="$DB_PASSWORD"
@@ -464,7 +514,7 @@ ensure_dns_zone() {
 }
 
 create_dns_authorization() {
-    echo "➕ Creating DNS authorization $DNS_AUTH_NAME for $DNS_NAME…"
+    echo "Creating DNS authorization $DNS_AUTH_NAME for $DNS_NAME…"
   if ! gcloud certificate-manager dns-authorizations describe "$DNS_AUTH_NAME" \
        --location=global &>/dev/null; then
 
@@ -473,7 +523,7 @@ create_dns_authorization() {
       --location=global \
       #|| handle_error "Failed to create DNS authorization"
   else
-    echo "🔍 DNS authorization $DNS_AUTH_NAME already exists"
+    echo "DNS authorization $DNS_AUTH_NAME already exists"
   fi
 
   # fetch the CNAME record you need to add
@@ -485,7 +535,7 @@ create_dns_authorization() {
   type=$(echo "$record"  | awk '{print $2}')
   data=$(echo "$record"  | awk '{print $3}')
 
-  echo "🔄 Ensuring DNS record $name → $data in zone $ZONE_NAME"
+  echo "Ensuring DNS record $name → $data in zone $ZONE_NAME"
   gcloud dns record-sets transaction start --zone="$ZONE_NAME"
   # remove any old challenge
   old=$(gcloud dns record-sets list --zone="$ZONE_NAME" \
@@ -516,7 +566,7 @@ create_certificate_map() {
       --location=global \
       #|| handle_error "Failed to create Certificate Map $CERT_MAP_NAME"
   else
-    echo "🔍 Certificate Map $CERT_MAP_NAME already exists"
+    echo "Certificate Map $CERT_MAP_NAME already exists"
   fi
 }
 
@@ -660,11 +710,8 @@ main() {
     update_cloudflare_dns "${NAME}" "${LB_IP}"
   done
 
-  echo "Your managed certificate is still provisioning and the site won't be immediately available just yet."
-  echo "If you wish to view this flipping to ACTIVE, then run:"
-  echo "watch -n30 gcloud compute ssl-certificates describe managed-cert --global"
-  echo "Once it is active, a new cert will be served on https://citizenpanel.net."
-  echo "Deployment completed!"
+  echo "Deployment completed! Certificate Manager might still be pending for a while until the certificate gets verified. This can take upwards of 20 minutes."
+  echo "View the website at https://citizenpanel.net"
 }
 
 main

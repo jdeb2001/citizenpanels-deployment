@@ -1,12 +1,18 @@
 #!/bin/bash
 create_database_instance() {
-  echo "Creating Cloud SQL Postgres instance."
+  echo "Binding correct policies for SQL"
     gcloud projects add-iam-policy-binding $PROJECT_ID \
         --member="user:${CURRENT_ACCOUNT}" \
         --role="roles/cloudsql.admin" \
         --quiet \
         --condition=None
 
+    if gcloud sql instances describe "$SQL_INSTANCE_NAME" \
+      --project="$PROJECT_ID" \
+      --region="$REGION" &>/dev/null; then
+      echo "Cloud SQL instance $SQL_INSTANCE_NAME already exists, skipping."
+    else
+      echo "Creating Cloud SQL instance $SQL_INSTANCE_NAME"
      gcloud sql instances create $SQL_INSTANCE_NAME \
     --database-version=$DB_VERSION \
     --region "$REGION" \
@@ -15,6 +21,7 @@ create_database_instance() {
     --project="$PROJECT_ID" \
     --edition=ENTERPRISE \
     --network="$NETWORK" || echo "Exists already, skipping"
+    fi
 }
 
 
@@ -80,7 +87,8 @@ create_database_in_instance() {
     gcloud sql users create $DB_USER_NAME \
       --instance="$SQL_INSTANCE_NAME" \
       --host='%' \
-      --password="$DB_PASSWORD"
-    echo "Created SQL user appuser."
+      --password="$DB_PASSWORD" \
+    && echo "Created SQL user appuser." \
+    || echo "Failed to create SQL user $DB_USER_NAME"
   fi
 }

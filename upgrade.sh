@@ -35,13 +35,13 @@ get_cloud_sql_ip() {
 get_redis_info() {
     echo "Retrieving Redis info..."
     REDIS_HOST=$(gcloud redis instances describe "$REDIS_INSTANCE_NAME" \
-        --region="$REDIS_REGION" \
+        --region="$REGION" \
         --format="value(host)")
     REDIS_PORT=$(gcloud redis instances describe "$REDIS_INSTANCE_NAME" \
-        --region="$REDIS_REGION" \
+        --region="$REGION" \
         --format='value(port)')
     REDIS_AUTH=$(gcloud redis instances get-auth-string "$REDIS_INSTANCE_NAME" \
-        --region="$REDIS_REGION" \
+        --region="$REGION" \
         --format="value(authString)")
     
     echo "Redis info: $REDIS_HOST:$REDIS_PORT with auth: $REDIS_AUTH"
@@ -75,7 +75,7 @@ rolling_restart() {
         --max-surge=3 \
         --max-unavailable=0
 
-    echo "Rolling restart kicked off with new branch $RAW_BRANCH. Each VM will reboot (running startup.sh) and pull the latest 'main'. It can take a few minutes for the application to become fully functional again."
+    echo "Rolling restart kicked off with new branch $RAW_BRANCH. Each VM will reboot (running startup.sh) and pull the latest commit on the specified branch. It can take a few minutes for the application to become fully functional again."
 }
 
 RAW_BRANCH="$1"

@@ -12,24 +12,26 @@ extract_redis_info() {
 
   REDIS_HOST=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
     --region=$REGION \
-    --format="get(host)")
+    --format="get(host)") || handle_error "Failed to fetch Redis host"
   REDIS_PORT=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
     --region=$REGION \
-    --format="get(port)")
+    --format="get(port)") || handle_error "Failed to fetch Redis port"
 
   REDIS_AUTH=$(gcloud redis instances get-auth-string $REDIS_INSTANCE_NAME \
     --region=$REGION \
-    --format="value(authString)")
+    --format="value(authString)") || handle_error "Failed to fetch Redis auth string"
   
-  echo "Redis available at $REDIS_HOST:$REDIS_PORT"
+  echo "Redis is ready at $REDIS_HOST:$REDIS_PORT"
 }
 
 store_redis_secret() {
+  echo "Redis Auth Secret $REDIS_AUTH_SECRET"
   if ! gcloud secrets describe $REDIS_AUTH_SECRET &>/dev/null; then
     echo -n "$REDIS_AUTH" | \
       gcloud secrets create $REDIS_AUTH_SECRET \
         --data-file=- \
-        --replication-policy="automatic"
+        --replication-policy="automatic" \
+        --project="$PROJECT_ID" || handle_error "Failed to create secret $REDIS_AUTH_SECRET"
     echo "Created Secret Manager secret $REDIS_AUTH_SECRET"
   else
     echo "Secret Manager already has $REDIS_AUTH_SECRET, skipping"
@@ -37,15 +39,21 @@ store_redis_secret() {
 }
 
 create_redis_datastore() {
-  echo "Creating Redis instance $REDIS_INSTANCE_NAME..."
-  gcloud redis instances create $REDIS_INSTANCE_NAME \
-  --tier=$REDIS_TIER \
-  --size=$REDIS_SIZE \
-  --region=$REGION \
-  --redis-version=$REDIS_VERSION \
-  --network=default \
-  --connect-mode=PRIVATE_SERVICE_ACCESS \
-  --display-name="$REDIS_INSTANCE_NAME" \
-  --enable-auth \
-  --quiet || echo "Skipping"
+  echo "Redis instance: $REDIS_INSTANCE_NAME"
+  if gcloud redis instances describe "$REDIS_INSTANCE_NAME" \
+    --region="$REGION" &>/dev/null; then
+    echo "Redis instance $REDIS_INSTANCE_NAME already exists, skipping creation"
+  else
+    echo "Creating Redis instance $REDIS_INSTANCE_NAME..."
+    gcloud redis instances create $REDIS_INSTANCE_NAME \
+    --tier=$REDIS_TIER \
+    --size=$REDIS_SIZE \
+    --region=$REGION \
+    --redis-version=$REDIS_VERSION \
+    --network=default \
+    --connect-mode=PRIVATE_SERVICE_ACCESS \
+    --display-name="$REDIS_INSTANCE_NAME" \
+    --enable-auth \
+    --quiet || handle_error "Failed to create Redis instance $REDIS_INSTANCE_NAME"
+  fi
 }

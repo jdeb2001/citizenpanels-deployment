@@ -91,7 +91,7 @@ clone_dev_repository() {
     echo "Cloning Git repository..."
     REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
     CLONE_DIR="/home/$(whoami)/dotnet"
-    git clone --branch Jules_Branch "$REPO_HTTPS_URL" "$CLONE_DIR"
+    git clone --branch "${GIT_BRANCH:-main}" "$REPO_HTTPS_URL" "$CLONE_DIR"
 }
 
 build_application() {

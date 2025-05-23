@@ -1,11 +1,17 @@
 #!/bin/bash
 create_ssl_certificate() {
+  echo "Certificate: $CERTIFICATE_NAME"
+  if gcloud certificate-manager certificates describe "$CERTIFICATE_NAME" \
+    --location=global &>/dev/null; then
+    echo "Certificate $CERTIFICATE_NAME already exists, skipping"
+  else
     echo "Creating Certificate Manager wildcard cert for $DNS_NAME…"
     gcloud certificate-manager certificates create "$CERTIFICATE_NAME" \
-        --location=global \
-        --domains="$RECORD_BASE,$RECORD_WILDCARD" \
-        --dns-authorizations="$DNS_AUTH_NAME" \
-        || echo "Failed to create CM wildcard cert"
+          --location=global \
+          --domains="$RECORD_BASE,$RECORD_WILDCARD" \
+          --dns-authorizations="$DNS_AUTH_NAME" \
+          || echo "Failed to create CM wildcard cert"
+  fi
 }
 
 wait_for_cert() {
@@ -17,7 +23,7 @@ wait_for_cert() {
         && [[ $state == "ACTIVE" ]]; do
     if (( count > TIMEOUT )); then
       echo
-      #handle_error "Timeout waiting for CM cert (state: $state)"
+      handle_error "Timeout waiting for CM cert (state: $state)"
     fi
     echo -n "."
     sleep 15
@@ -33,7 +39,7 @@ create_certificate_map() {
 
     gcloud certificate-manager maps create "$CERT_MAP_NAME" \
       --location=global \
-      #|| handle_error "Failed to create Certificate Map $CERT_MAP_NAME"
+      || handle_error "Failed to create Certificate Map $CERT_MAP_NAME"
   else
     echo "Certificate Map $CERT_MAP_NAME already exists"
   fi
@@ -50,7 +56,7 @@ create_certificate_map_entry() {
       --certificates="$CERTIFICATE_NAME" \
       --hostname="$RECORD_BASE" \
       --hostname="$RECORD_WILDCARD" \
-      #|| handle_error "Failed to create Map Entry $MAP_ENTRY_NAME"
+      || handle_error "Failed to create Map Entry $MAP_ENTRY_NAME"
   else
     echo "Map Entry $MAP_ENTRY_NAME already exists in $CERT_MAP_NAME"
   fi

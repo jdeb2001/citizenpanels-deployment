@@ -7,6 +7,7 @@ BASHRC="${HOME}/.bashrc"
 GCLOUD_INSTALL_DIR="${HOME}/google-cloud-sdk"
 PATH_LINE="export PATH='$HOME/google-cloud-sdk/bin:$PATH'"
 
+# Functie die checkt of er een lokale Google Cloud installatie aanwezig is of niet
 check_gcloud_installation() {
     if command -v gcloud &>/dev/null; then
         echo "Google Cloud CLI already installed at $(command -v gcloud)"
@@ -38,14 +39,13 @@ check_gcloud_installation() {
             echo "  • SDK path already exists in ${BASHRC}."
         fi
 
-        echo "Launching browser for gcloud auth..."
+        echo "Launching browser for Google Cloud auth..."
 
         export PATH="${GCLOUD_INSTALL_DIR}/bin:${PATH}"
         gcloud auth login
 
         echo "Install complete! A reference to gcloud was added in .bashrc for further calls to the Google Cloud CLI."
-        echo "gcloud init will run after this. Make sure to select the Google Cloud project that you want to deploy into here."
-        gcloud init
-        echo "Google Cloud CLI configuration complete."
+        echo "Run this script again in a new terminal window (or refresh your current terminal window) to start deploying!"
+        exit 0
     fi
 }

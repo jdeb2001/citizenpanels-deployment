@@ -1,4 +1,5 @@
 #!/bin/bash
+# Maakt health check aan voor onze VMs
 create_health_check() {
     echo "Health check: $HEALTH_CHECK_NAME"
 
@@ -12,6 +13,7 @@ create_health_check() {
     fi
 }
 
+# Named port
 set_named_port() {
     echo "Configuring named ports on $INSTANCE_GROUP_NAME..."
     current=$(gcloud compute instance-groups managed describe "$INSTANCE_GROUP_NAME" \
@@ -28,6 +30,7 @@ set_named_port() {
   fi
 }
 
+# Backend service
 create_backend() {
     # backend in deze betekenis = de service die ervoor gaat zorgen hoe inkomend verkeer gerouteert zal worden naar de verschillende VM instances die we opstarten
     echo "Backend service $BACKEND_SERVICE_NAME"
@@ -62,6 +65,7 @@ create_backend() {
     fi
 }
 
+# HTTP Proxy
 create_http_proxy() {
     echo "HTTP Proxy: $HTTP_PROXY_NAME"
   if gcloud compute target-http-proxies describe "$HTTP_PROXY_NAME" \
@@ -75,6 +79,7 @@ create_http_proxy() {
   fi
 }
 
+# HTTP forwarding rule
 configure_http_forwarding_rule() {
     echo "Forwarding Rule: $HTTP_FORWARDING_RULE_NAME"
     if gcloud compute forwarding-rules describe "$HTTP_FORWARDING_RULE_NAME" \
@@ -91,6 +96,7 @@ configure_http_forwarding_rule() {
   fi
 }
 
+# HTTPS proxy
 create_https_proxy() {
     echo "HTTPS proxy: $HTTPS_PROXY_NAME"
      if gcloud compute target-https-proxies describe "$HTTPS_PROXY_NAME" \
@@ -104,9 +110,9 @@ create_https_proxy() {
       --global \
     || handle_error "Failed to create HTTPS proxy"
   fi
-        #|| handle_error "Failed to create HTTPS proxy"
 }
 
+# HTTPS forwarding rule
 configure_https_forwarding_rule() {
     echo "Creating HTTPS forwarding rule..."
     if gcloud compute forwarding-rules describe "$HTTPS_FORWARDING_RULE_NAME" \

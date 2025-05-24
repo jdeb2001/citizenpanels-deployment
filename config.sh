@@ -1,6 +1,6 @@
 #!/bin/bash
 # TODO: configuratie afsplitsen naar aparte config.sh file
-PROJECT_ID='ip1-deployment3'
+PROJECT_ID='ip1-deployment4'
 PROJECT_NAME="Deployment CitizenPanel"
 BILLING_ACCOUNT_ID="01D386-359298-8E53F3"
 ORGANIZATION_ID="121645446631"
@@ -71,10 +71,7 @@ HTTP_FORWARDING_RULE_NAME="forwarding-rule"
 
 HTTP_FIREWALL_RULE="allow-http"
 HTTP_FIREWALL_RULE_DESCRIPTION="Allows HTTP traffic for the .NET web application."
-HTTPS_FIREWALL_RULE="allow-https"
-HTTPS_FIREWALL_RULE_DESCRIPTION="Allows HTTPS traffic for the .NET web application."
-HEALTH_CHECK_RULE="allow-health-check"
-HEALTH_CHECK_PORT=80
+FIREWALL_SOURCE_RANGE=35.191.0.0/16,130.211.0.0/22
 
 # Autoscaling configuration
 MAX_NUM_REPLICAS=3

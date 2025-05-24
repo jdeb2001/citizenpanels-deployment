@@ -1,4 +1,5 @@
 #!/bin/bash
+# Functie om de nodige informatie die we nodig hebben voor de VMs van onze Redis memorystore op te halen
 extract_redis_info() {
   echo -n "Waiting for Redis to be ready"
   until gcloud redis instances describe $REDIS_INSTANCE_NAME \
@@ -10,6 +11,7 @@ extract_redis_info() {
   done
   echo "Redis is Ready!"
 
+  # Host-adres, poort en auth key ophalen 
   REDIS_HOST=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
     --region=$REGION \
     --format="get(host)") || handle_error "Failed to fetch Redis host"
@@ -24,8 +26,9 @@ extract_redis_info() {
   echo "Redis is ready at $REDIS_HOST:$REDIS_PORT"
 }
 
+ # is deze functie eigenlijk nodig? want deze doet niet echt veel
 store_redis_secret() {
-  echo "Redis Auth Secret $REDIS_AUTH_SECRET"
+  echo "---- Redis Auth Secret $REDIS_AUTH_SECRET ----"
   if ! gcloud secrets describe $REDIS_AUTH_SECRET &>/dev/null; then
     echo -n "$REDIS_AUTH" | \
       gcloud secrets create $REDIS_AUTH_SECRET \
@@ -38,8 +41,9 @@ store_redis_secret() {
   fi
 }
 
+# Redis memorystore aanmaken
 create_redis_datastore() {
-  echo "Redis instance: $REDIS_INSTANCE_NAME"
+  echo "---- Redis instance: $REDIS_INSTANCE_NAME ----"
   if gcloud redis instances describe "$REDIS_INSTANCE_NAME" \
     --region="$REGION" &>/dev/null; then
     echo "Redis instance $REDIS_INSTANCE_NAME already exists, skipping creation"
@@ -50,7 +54,7 @@ create_redis_datastore() {
     --size=$REDIS_SIZE \
     --region=$REGION \
     --redis-version=$REDIS_VERSION \
-    --network=default \
+    --network=$NETWORK \
     --connect-mode=PRIVATE_SERVICE_ACCESS \
     --display-name="$REDIS_INSTANCE_NAME" \
     --enable-auth \

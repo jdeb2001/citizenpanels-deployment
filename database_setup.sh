@@ -1,6 +1,9 @@
 #!/bin/bash
+
+# Maakt een database instantie aan op Google Cloud (nog niet de databank zelf)
 create_database_instance() {
   echo "Binding correct policies for SQL"
+  CURRENT_ACCOUNT="$(gcloud config get-value account)"
     gcloud projects add-iam-policy-binding $PROJECT_ID \
         --member="user:${CURRENT_ACCOUNT}" \
         --role="roles/cloudsql.admin" \
@@ -25,6 +28,7 @@ create_database_instance() {
 }
 
 
+# Functie die wacht tot het privé IP adres van de databank beschikbaar komt
 wait_for_sql_ip() {
   echo -n "Waiting for private IP… "
 until SQL_IP=$(
@@ -38,6 +42,9 @@ echo " done."
 echo "Cloud SQL private IP: $SQL_IP"
 }
 
+
+# Maakt in secret manager een nieuwe secret aan met het (automatisch gegenereerd) wachtwoord voor de 'appuser' op de databank
+# AUTO_GEN bepaalt of de gebruiker de optie voor een eigen wachtwoord te gebruiken heeft meegegeven of niet
 create_db_password_secret() {
   echo "Setting up database password secret $DB_PASSWORD_SECRET..."
   if ! $AUTO_GEN; then
@@ -47,6 +54,7 @@ create_db_password_secret() {
     echo "No password was supplied. A password for the app will be auto-generated."
     DB_PASSWORD=""
   fi
+  # als de secret al bestaat, zal een nieuwe versie toegevoegd worden
   if gcloud secrets describe $DB_PASSWORD_SECRET &>/dev/null; then
     if ! $AUTO_GEN; then
       echo "Secret exists, adding new version with custom password."
@@ -75,10 +83,22 @@ create_db_password_secret() {
 }
 
 create_database_in_instance() {
-  echo "Creating database in instance $SQL_INSTANCE_NAME..."
-  gcloud sql databases create "$DATABASE_NAME" \
-   --instance="$SQL_INSTANCE_NAME" \
-   --quiet || echo "Database already exists, skipping."
+  echo "Database: $DATABASE_NAME on $SQL_INSTANCE_NAME"
+
+  if gcloud sql databases describe "$DATABASE_NAME" \
+    --instance="$SQL_INSTANCE_NAME" \
+    --project="$PROJECT_ID" &>/dev/null; then
+      echo "Database $DATABASE_NAME already exists, skipping creation"
+  else
+    echo "Creating database in instance $SQL_INSTANCE_NAME..."
+    gcloud sql databases create "$DATABASE_NAME" \
+    --instance="$SQL_INSTANCE_NAME" \
+    --project="$PROJECT_ID"\
+    --quiet || echo "Database already exists, skipping." \
+    || handle_error "Error: failed to create database in SQL instance."
+  fi
+
+
   if gcloud sql users list --instance="$SQL_INSTANCE_NAME" \
     --filter="name:$DB_USER_NAME" --format="value(name)" | grep -q .; then
       echo "SQL user $DB_USER_NAME already exists. Password will remain unchanged."

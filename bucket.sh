@@ -1,4 +1,5 @@
 #!/bin/bash
+# Helper functie die de huidig ingelogde account ophaalt (op een manier dat men toelaat om rollen aan service accounts toe te wijzen)
 get_current_caller() {
   acct=$(gcloud auth list \
     --filter="status:ACTIVE" \
@@ -10,6 +11,7 @@ get_current_caller() {
   fi
 }
 
+# Aanmaken van een service account voor het gebruik van de Google Cloud bucket op de VMs
 create_bucket_service_account() {
   echo "Creating Cloud Bucket service account..."
   if ! gcloud iam service-accounts describe "$SERVICE_ACCOUNT_EMAIL" \
@@ -33,6 +35,7 @@ create_bucket_service_account() {
   --quiet
 }
 
+# Aanmaken van de Google Cloud storage bucket
 create_bucket() {
     if gcloud storage buckets list --project="$PROJECT_ID" | grep -q $BUCKET_NAME; then
         echo "Bucket $BUCKET_NAME already exists. Skipping..."
@@ -43,6 +46,4 @@ create_bucket() {
             --location=$BUCKET_LOCATION \
             --uniform-bucket-level-access
     fi
-
-    # moet er hier nog iets anders gedaan worden voorlopig?
 }

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Maakt een DNS zone aan in Google Cloud DNS (voor later nodig als we willen gaan forwarden naar Cloudflare)
 ensure_dns_zone() {
     if ! gcloud dns managed-zones describe "$ZONE_NAME" --format="value(name)" &>/dev/null; then
     echo "Creating Cloud DNS managed zone '$ZONE_NAME'…"
@@ -10,6 +11,7 @@ ensure_dns_zone() {
   fi
 }
 
+# Maakt een CNAME record aan met een DNS challenge die nodig is om ons HTTPS certificaat te laten verifiëren
 create_dns_authorization() {
     echo "Creating DNS authorization $DNS_AUTH_NAME for $DNS_NAME…"
   if ! gcloud certificate-manager dns-authorizations describe "$DNS_AUTH_NAME" \

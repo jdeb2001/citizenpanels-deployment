@@ -7,7 +7,7 @@ usage() {
   cat <<EOF
   Usage: $0 [-p PASSWORD] [-h]
 
-    -p, --password   Specify your own DB password (instead of random)
+    -p, --password   Specify your own DB password (instead of random, optional)
     -h, --help       Show this help message
 EOF
 exit 1

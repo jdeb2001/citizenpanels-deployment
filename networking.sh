@@ -1,7 +1,6 @@
 #!/bin/bash
 setup_private_ip_peering() {
     echo "Checking for existing VPC peering to $SERVICE on network $NETWORK…"
-    # list only the peering name(s) for this network
     existing_peering=$(gcloud services vpc-peerings list \
       --network="$NETWORK" \
       --format="value(peering)" 2>/dev/null || true)
@@ -42,12 +41,13 @@ setup_private_ip_peering() {
         --ranges="$RANGE_NAME"
     fi
 
-    echo "⟶ Final peering status:"
+    echo "---- Final peering status ----"
     gcloud services vpc-peerings list --network="$NETWORK"
 }
 
+# Maakt een range van IP adressen aan die de VMs en de databank(en) kunnen gebruiken om met elkaar te communiceren
 create_reserved_ip() {
-    echo "Ensuring reserved static IP exists..."
+    echo "---- Ensuring reserved static IP exists... ----"
     if gcloud compute addresses describe $LB_IP_NAME --global &>/dev/null; then
     EXISTING_IP=$(gcloud compute addresses describe $LB_IP_NAME \
     --global --format="value(address)")

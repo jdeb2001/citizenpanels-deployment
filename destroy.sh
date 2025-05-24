@@ -133,16 +133,18 @@ delete_backend_service
 delete_health_check
 delete_instance_group
 delete_firewall_rules
+
+delete_reserved_ip
 delete_cm_certificate
 delete_certificate_map_resources
 delete_dns_authorization
 delete_dns_zone
-delete_reserved_ip
-delete_storage_bucket
+
 delete_database
 delete_private_ip_peering
 delete_db_password_secret
 delete_redis_secret
 delete_redis_instance
+delete_storage_bucket
 
 echo "Resource destruction completed."

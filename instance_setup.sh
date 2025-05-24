@@ -1,4 +1,5 @@
 #!/bin/bash
+# Instance template aanmaken: deze template zal gebruikt worden door de autoscaler om bijvoorbeeld exacte nieuwe instantie van de gewenste VM hier op te starten.
 create_instance_template() {
     echo "Instance template: $INSTANCE_TEMPLATE_NAME"
     if gcloud compute instance-templates describe "$INSTANCE_TEMPLATE_NAME" \
@@ -18,6 +19,7 @@ create_instance_template() {
     fi
 }
 
+# Hier maken we dan de instance group aan die voortvloeit uit onze instance template
 create_managed_instance_group() {
     echo "Managed Instance Group: $INSTANCE_GROUP_NAME"
     if gcloud compute instance-groups managed describe $INSTANCE_GROUP_NAME \
@@ -33,6 +35,8 @@ create_managed_instance_group() {
     fi
 }
 
+# Autoscaling wordt dan op deze instance group ook geconfigureerd
+# Dit is het principe dat ervoor zal zorgen dat er enkel zo veel virtuele machines draaiende zijn als er maar nodig zijn
 configure_autoscaling() {
     echo "Autoscaling for $INSTANCE_GROUP_NAME"
     

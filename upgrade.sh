@@ -1,5 +1,12 @@
 #!/bin/bash
 
+for cmd in gcloud jq; do
+  command -v $cmd >/dev/null 2>&1 || { 
+    echo "Required command '$cmd' not found in PATH"; exit 1; 
+  }
+done
+
+
 # load PROJECT_ID, ZONE, INSTANCE_GROUP_NAME, etc.
 source ./config.sh
 source ./.env

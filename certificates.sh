@@ -1,4 +1,5 @@
 #!/bin/bash
+# Maakt een SSL certificaat aan binnen Google Certifiacte Manager
 create_ssl_certificate() {
   echo "Certificate: $CERTIFICATE_NAME"
   if gcloud certificate-manager certificates describe "$CERTIFICATE_NAME" \
@@ -14,24 +15,7 @@ create_ssl_certificate() {
   fi
 }
 
-wait_for_cert() {
-  echo -n "⏳ Waiting for CM cert $CERTIFICATE_NAME to become ACTIVE"
-  local count=0 state
-  until state=$(gcloud certificate-manager certificates describe "$CERTIFICATE_NAME" \
-                     --location=global \
-                     --format="get(managed.state)") \
-        && [[ $state == "ACTIVE" ]]; do
-    if (( count > TIMEOUT )); then
-      echo
-      handle_error "Timeout waiting for CM cert (state: $state)"
-    fi
-    echo -n "."
-    sleep 15
-    ((count++))
-  done
-  echo " — ACTIVE!"
-}
-
+# Aanmaken certificate map
 create_certificate_map() {
   echo "Creating Certificate Map $CERT_MAP_NAME…"
   if ! gcloud certificate-manager maps describe "$CERT_MAP_NAME" \
@@ -45,6 +29,7 @@ create_certificate_map() {
   fi
 }
 
+# Aanmaken certificate map entry
 create_certificate_map_entry() {
   echo "Creating Map Entry $MAP_ENTRY_NAME in $CERT_MAP_NAME…"
   if ! gcloud certificate-manager maps entries describe "$MAP_ENTRY_NAME" \

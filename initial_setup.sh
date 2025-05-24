@@ -18,15 +18,17 @@ enable_apis() {
     --quiet
 }
 
-# Checks if curl + jq are installed on the system
+# Helper functie die checkt of curl en jq geinstalleerd zijn op uw systeem.
 check_prerequisites() {
-  echo "Checking curl and jq installation..."
+  echo "Checking curl, jq and openssl installation..."
   if ! command -v curl &>/dev/null; then
     echo "Curl not installed, installing now. Enter your password if you are prompted to do so."
-    sudo apt-get install curl jq
+    sudo apt-get install -y curl jq openssl
   fi
 }
 
+# Aanmaken van een nieuw Google Cloud project indien deze nog niet bestaat,
+# dit project zal ook als default actief project gemarkeerd worden
 create_project() {
   echo "Creating project $PROJECT_ID"
   if ! gcloud projects describe "$PROJECT_ID" &>/dev/null; then
@@ -42,6 +44,8 @@ create_project() {
   gcloud config set project "$PROJECT_ID" --quiet
 }
 
+
+# Automatisch linken van een billing account aan de hand van een billing account ID
 link_billing() {
   echo "Linking billing account to $PROJECT_ID "
   gcloud billing projects link "$PROJECT_ID" \
@@ -49,6 +53,7 @@ link_billing() {
     --quiet
 }
 
+# Secret bijhouden met verschillende waarden voor de .env file
 create_env_secret() {
   if gcloud secrets describe $DOTENV_SECRET_NAME --project="$PROJECT_ID" &>/dev/null; then
     echo "Adding new version to $DOTENV_SECRET_NAME…"

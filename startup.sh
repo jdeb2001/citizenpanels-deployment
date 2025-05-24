@@ -36,7 +36,6 @@ retrieve_metadata() {
     DEELGEMEENTE_API=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deelgemeente-api)
     REDIS_HOST=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-host)
     REDIS_PORT=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-port)
-    # TODO: redis auth token naar secret manager verhuizen (denk best met een IAM service account)
     REDIS_AUTH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-auth)
     ACCESS_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
     | jq -r .access_token)
@@ -45,8 +44,6 @@ retrieve_metadata() {
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   "https://redis.googleapis.com/v1/projects/${PROJECT_ID}/locations/europe-west1/instances/redis-instance" \
   | jq -r '.serverCaCerts[0].cert')
-    # REGION=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/region)
-    # SQL_INSTANCE_NAME=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-instance-name)
     echo "Ophalen van Cloud SQL IP adres uit metadata..."
     SQL_IP=$(curl -s -H "Metadata-Flavor: Google" \
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip)
@@ -59,10 +56,6 @@ retrieve_metadata() {
     curl -v -H "Metadata-Flavor: Google" \
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip || true
     echo ">>> Derived SQL_IP variable: [$SQL_IP]"
-
-    # echo "${CA_PEM}" > /tmp/redis-server-ca.pem
-    # sudo mv /tmp/redis-server-ca.pem /usr/local/share/ca-certificates/redis-memorystore-ca.crt
-    # sudo update-ca-certificates
 
     export REDIS__Configuration="$REDIS_HOST:$REDIS_PORT,password=$REDIS_AUTH,abortConnect=False"
     echo "Necessary data was collected."

@@ -16,16 +16,16 @@ create_bucket_service_account() {
   echo "Creating Cloud Bucket service account..."
   if ! gcloud iam service-accounts describe "$SERVICE_ACCOUNT_EMAIL" \
      --project="$PROJECT_ID" &>/dev/null; then
-
-  echo "Creating service account $SERVICE_ACCOUNT_EMAIL…"
-  gcloud iam service-accounts create "$SERVICE_ACCOUNT_NAME" \
-    --display-name="Bucket Service Account" \
-    --project="$PROJECT_ID" \
-    --quiet
+    echo "Creating service account $SERVICE_ACCOUNT_EMAIL…"
+    gcloud iam service-accounts create "$SERVICE_ACCOUNT_NAME" \
+      --display-name="Bucket Service Account" \
+      --project="$PROJECT_ID" \
+      --quiet
   else
-  echo "Service account $SERVICE_ACCOUNT_EMAIL already exists."
+    echo "Service account $SERVICE_ACCOUNT_EMAIL already exists."
   fi
 
+  # Service Account User policy toevoegen aan service account
   CALLER="$(get_current_caller)"
   echo "Granting $CALLER the serviceAccountUser role on $SERVICE_ACCOUNT_EMAIL"
   gcloud iam service-accounts add-iam-policy-binding "$SERVICE_ACCOUNT_EMAIL" \

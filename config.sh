@@ -1,6 +1,6 @@
 #!/bin/bash
 # TODO: configuratie afsplitsen naar aparte config.sh file
-PROJECT_ID='ip1-deployment4'
+PROJECT_ID='ip1-deployment5'
 PROJECT_NAME="Deployment CitizenPanel"
 BILLING_ACCOUNT_ID="01D386-359298-8E53F3"
 ORGANIZATION_ID="121645446631"
@@ -59,6 +59,7 @@ LB_IP_NAME="lb-ip"
 
 CERT_MAP_NAME="citizenpanel-map"
 MAP_ENTRY_NAME="citizenpanel-entry"
+APEX_MAP_ENTRY_NAME="citizenpanel-apex-entry"
 
 URL_MAP="url-map"
 

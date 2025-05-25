@@ -9,7 +9,7 @@ create_health_check() {
     else
     gcloud compute health-checks create http $HEALTH_CHECK_NAME \
         --request-path="/" \
-        --port=$HEALTH_CHECK_PORT || handle_error "Failed to create health check"
+        --port=80 || handle_error "Failed to create health check"
     fi
 }
 
@@ -65,36 +65,6 @@ create_backend() {
     fi
 }
 
-# HTTP Proxy
-create_http_proxy() {
-    echo "HTTP Proxy: $HTTP_PROXY_NAME"
-  if gcloud compute target-http-proxies describe "$HTTP_PROXY_NAME" \
-       --format="value(name)" &>/dev/null; then
-    echo "HTTP proxy '$HTTP_PROXY_NAME' exists; skipping."
-  else
-    echo "Creating HTTP proxy '$HTTP_PROXY_NAME'…"
-    gcloud compute target-http-proxies create "$HTTP_PROXY_NAME" \
-      --url-map="$URL_MAP" \
-    || handle_error "Failed to create HTTP proxy"
-  fi
-}
-
-# HTTP forwarding rule
-configure_http_forwarding_rule() {
-    echo "Forwarding Rule: $HTTP_FORWARDING_RULE_NAME"
-    if gcloud compute forwarding-rules describe "$HTTP_FORWARDING_RULE_NAME" \
-       --global --format="value(name)" &>/dev/null; then
-    echo "HTTP forwarding rule '$HTTP_FORWARDING_RULE_NAME' exists; skipping."
-  else
-    echo "Creating HTTP forwarding rule '$HTTP_FORWARDING_RULE_NAME'…"
-    gcloud compute forwarding-rules create "$HTTP_FORWARDING_RULE_NAME" \
-      --global \
-      --address="$LB_IP_NAME" \
-      --target-http-proxy="$HTTP_PROXY_NAME" \
-      --ports=80 \
-    || handle_error "Failed to create HTTP forwarding rule"
-  fi
-}
 
 # HTTPS proxy
 create_https_proxy() {

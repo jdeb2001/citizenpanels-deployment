@@ -39,10 +39,22 @@ create_certificate_map_entry() {
       --map="$CERT_MAP_NAME" \
       --location=global \
       --certificates="$CERTIFICATE_NAME" \
-      --hostname="$RECORD_BASE" \
       --hostname="$RECORD_WILDCARD" \
       || handle_error "Failed to create Map Entry $MAP_ENTRY_NAME"
   else
     echo "Map Entry $MAP_ENTRY_NAME already exists in $CERT_MAP_NAME"
+  fi
+
+  echo "Creating Apex Map Entry in $CERT_MAP_NAME..."
+  if ! gcloud certificate-manager maps entries describe $APEX_MAP_ENTRY_NAME \
+    --map="$CERT_MAP_NAME" --location=global &>/dev/null; then
+
+    gcloud certificate-manager maps entries create "$APEX_MAP_ENTRY_NAME" \
+      --map="$CERT_MAP_NAME" \
+      --location=global \
+      --certificates="$CERTIFICATE_NAME" \
+      --hostname="$RECORD_BASE" || handle_error "Failed to create Map Entry $APEX_MAP_ENTRY_NAME"
+  else
+    echo "Map Entry $APEX_MAP_ENTRY_NAME already exists in $CERT_MAP_NAME"
   fi
 }

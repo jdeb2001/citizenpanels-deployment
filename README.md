@@ -1,5 +1,8 @@
-# Team 11 NoName - Deployment Repository
-Deze repository bevat het nodige om een deployment van onze ASP.NET applicatie voor Integratieproject 1 te deployen naar Google Cloud. Dit script verwacht dat je deze onder Ubuntu (of onder een andere Debian-based distro) draait.
+# Integratieproject 1 - AJ 2024-2025
+## Team 11: NoName - Deployment repository
+## Naam: Jules Debbaut
+
+Deze repository bevat het nodige om een deployment van onze ASP.NET applicatie voor Integratieproject 1 te deployen naar Google Cloud. Dit script verwacht dat u deze onder een Debian-based omgeving draait (Ubuntu, ...).
 Hieronder verdere instructies om te helpen met het gebruik van deze scripts.
 
 **BELANGRIJK**: Voor u begint met deployen, moet u een bestand genaamd ".env" voorzien lokaal in dezelfde folder als de scripts waarin de volgende zaken zich bevinden:
@@ -11,7 +14,9 @@ Hieronder verdere instructies om te helpen met het gebruik van deze scripts.
 - **CLOUDFLARE_TOKEN**: Dit script maakt gebruik van de Cloudflare API om de juiste DNS-records toe te voegen aan het gelinkte Cloudflare domein.
 - **CLOUDFLARE_ZONE_ID**: De Zone ID die bij uw domein hoort.
 
-Zodra u deze heeft en de .env file in dezelfde directory als de rest van deze bestanden zet, moet u ook nog zien dat u een Google Cloud Billing Account voorzien heeft in uw Google-account. U zal dan de ID van deze Billing Account uit de console moeten halen en in config.sh de BILLING_ACCOUNT_ID veranderen naar de gewenste account. Eens u dit gedaan heeft, kan u beginnen met te deployen.
+Een template van hoe dit bestand eruit moet zien, bevindt zich ook in de repository indien u het makkelijker vind.
+
+Zodra u deze heeft en de .env file in dezelfde directory als de rest van deze bestanden zet, moet u ook nog zien dat u een Google Cloud Billing Account voorzien heeft in uw Google-account. U zal dan de ID van deze Billing Account uit de console moeten halen en in config.sh de **BILLING_ACCOUNT_ID** variabel veranderen naar de gewenste billing account. Eens u dit gedaan heeft, kan u beginnen met te deployen.
 
 # Scripts
 Er zijn een redelijk aantal helper-files aanwezig, maar er zijn eigenlijk maar een paar scripts die ter belang zijn voor de verschillende use-cases:
@@ -35,7 +40,7 @@ Indien u de configuraties die gedaan zijn geweest door het start_deploy script w
 ```
 ./destroy.sh
 ```
-U hoeft verder niets te doen: alles dat binnen het gespecifieerde project zich bevindt zal worden verwijderd.
+Alles dat binnen het gespecifieerde project zich bevindt zal worden verwijderd.
 
 ## Startup.sh
 Dit is het script dat zal meegegeven worden aan de Compute Engine VM instanties in Google Cloud. Dit script zorgt dus voor de nodige initialisaties, IP table forwarding, ophalen van verschillende keys, building + aanmaken van een systemd service voor het runnen van de applicatie. Deze hoef je dus niet lokaal uit te voeren.
@@ -43,8 +48,8 @@ Dit is het script dat zal meegegeven worden aan de Compute Engine VM instanties 
 ## Upgrade.sh
 Indien u de applicatie wilt upgraden naar de nieuwst beschikbare versie die op GitLab staat, kan u gebruik maken van dit script. Je kan deze ook gebruiken om een specifieke branch te kiezen die je wilt deployen.
 
-´´´
+```
 ./upgrade.sh {NAAM_BRANCH}
-´´´
+```
 
 Dit script zal de huidige instance-group verwijzen naar de nieuwe template die gemaakt wordt door onze branch te selecteren, daarna zullen de virtuele machines 1 voor 1 vervangen worden door nieuwe virtuele machines vanuit de nieuwe instance template. 

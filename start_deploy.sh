@@ -101,8 +101,6 @@ main() {
   set_named_port
 
   create_backend
-  create_http_proxy
-  configure_http_forwarding_rule
   create_https_proxy
   configure_https_forwarding_rule
 

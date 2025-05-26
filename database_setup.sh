@@ -20,9 +20,9 @@ create_database_instance() {
     --database-version=$DB_VERSION \
     --region "$REGION" \
     --tier="$DB_TIER" \
-    --availability-type=REGIONAL \
+    --availability-type=$DB_AVAILABILITY_TYPE \
     --project="$PROJECT_ID" \
-    --edition=ENTERPRISE \
+    --edition=$DB_EDITION \
     --network="$NETWORK" || echo "Exists already, skipping"
     fi
 }

@@ -45,6 +45,8 @@ create_certificate_map_entry() {
     echo "Map Entry $MAP_ENTRY_NAME already exists in $CERT_MAP_NAME"
   fi
 
+  # Apex Map Entry: dit was een klein deel van de multi-tenancy implementatie
+  # met certificate manager kunnen we eigenlijk 2 entries maken: 1 voor citizenpanel.net en 1 voor *.citizenpanel.net
   echo "Creating Apex Map Entry in $CERT_MAP_NAME..."
   if ! gcloud certificate-manager maps entries describe $APEX_MAP_ENTRY_NAME \
     --map="$CERT_MAP_NAME" --location=global &>/dev/null; then

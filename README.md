@@ -27,7 +27,7 @@ Om te beginnen met de applicatie te deployen, kan u start_deploy.sh oproepen van
 ```
 ./start_deploy.sh
 ```
-Het script zal controleren of het project dat u wilt gebruiken, al bestaat of niet. Indien dit niet het geval is, zal een nieuw project aangemaakt worden, en zal de geselecteerde billing account aan dit project gekoppeld worden. Als het project al wel bestaat, zal de gekozen billing account gewoon toegevoegd worden aan dit project.
+Het script zal controleren of het project dat u wilt gebruiken, al bestaat of niet. Indien dit niet het geval is, zal een nieuw project aangemaakt worden, en zal de billing account die meegegeven staat in **config.sh** aan dit project gekoppeld worden. Als het project al wel bestaat, zal de gekozen billing account gewoon toegevoegd worden aan dit project.
 Het script zal indien nodig ook Google Cloud CLI en verdere nodige dependencies zoals curl en jq op je machine installeren indien dat nog niet gebeurd is, en voert alle nodige stappen uit om een succesvolle deployment uit te voeren: van het creëren van privé IP adressen voor gebruik op Google Cloud, tot het automatisch updaten van DNS-records op Cloudflare.
 
 Indien u wenst de databank van de applicatie aan te raken, kan u bij dit script ook een extra password-argument meegeven: -p of --password.

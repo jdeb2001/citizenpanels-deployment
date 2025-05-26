@@ -30,6 +30,9 @@ check_prerequisites() {
 # Aanmaken van een nieuw Google Cloud project indien deze nog niet bestaat,
 # dit project zal ook als default actief project gemarkeerd worden
 create_project() {
+  if [[ -z "$PROJECT_ID" ]]; then
+    handle_error "Error: Project ID is not set. Make sure this is set in config.sh first."
+  fi
   echo "Creating project $PROJECT_ID"
   if ! gcloud projects describe "$PROJECT_ID" &>/dev/null; then
     gcloud projects create "$PROJECT_ID" \
@@ -47,10 +50,25 @@ create_project() {
 
 # Automatisch linken van een billing account aan de hand van een billing account ID
 link_billing() {
-  echo "Linking billing account to $PROJECT_ID "
-  gcloud billing projects link "$PROJECT_ID" \
+  if [[ -z "$PROJECT_ID" ]]; then
+    handle_error "Error: Project ID is not set. Make sure this is set in config.sh first."
+  fi
+
+  if [[ -z "$BILLING_ACCOUNT_ID" ]]; then
+    handle_error "Error: Billing Account ID is not set. Make sure this is set in config.sh first."
+  fi
+
+  # check of billing account bestaat
+  if ! gcloud billing accounts describe "$BILLING_ACCOUNT_ID" &> /dev/null; then
+    handle_error "Error: Billing account $BILLING_ACCOUNT_ID not found or you don't have permission to view it"
+  fi
+
+  echo "Linking billing account to $PROJECT_ID..."
+  if ! gcloud billing projects link "$PROJECT_ID" \
     --billing-account="$BILLING_ACCOUNT_ID" \
-    --quiet
+    --quiet; then
+      handle_error "Error: failed to link billing account."
+  fi
 }
 
 # Secret bijhouden met verschillende waarden voor de .env file

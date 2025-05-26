@@ -1,17 +1,26 @@
 #!/bin/bash
-# TODO: configuratie afsplitsen naar aparte config.sh file
+
+# Project configuration settings
 PROJECT_ID='ip1-deployment5'
 PROJECT_NAME="Deployment CitizenPanel"
 BILLING_ACCOUNT_ID="01D386-359298-8E53F3"
 ORGANIZATION_ID="121645446631"
 ZONE='europe-west1-b'
 REGION='europe-west1'
+CURRENT_ACCOUNT=$(gcloud config get-value account)
+
+# Compute Engine Instance settings
 VM_NAME='dotnet-vm'
 MACHINE_TYPE='e2-medium'
 IMAGE_TYPE='debian-12'
 IMAGE_PROJECT='debian-cloud'
 SQL_INSTANCE_NAME='dotnet-postgres'
-CURRENT_ACCOUNT=$(gcloud config get-value account)
+INSTANCE_GROUP_NAME="instance-group"
+INSTANCE_GROUP_ZONE="europe-west1-b"
+INSTANCE_TEMPLATE_NAME="vm-instance"
+INSTANCE_GROUP_SIZE=3
+BASE_INSTANCE_NAME="dotnet-group"
+TARGET_TAG='webserver'
 
 # VPC peering config
 NETWORK='default'
@@ -29,18 +38,22 @@ DB_VERSION=POSTGRES_16
 DB_EDITION=ENTERPRISE
 DB_USER_NAME="appuser"
 DB_PASSWORD_SECRET="burgerpanel-db-password"
+DB_AVAILABILITY_TYPE=REGIONAL
 
 # HTTPS config
 CERTIFICATE_NAME="citizenpanel-cert"
+CERT_MAP_NAME="citizenpanel-map"
+MAP_ENTRY_NAME="citizenpanel-entry"
+APEX_MAP_ENTRY_NAME="citizenpanel-apex-entry"
 ADDRESS="citizenpanel.site"
 STORAGE_TYPE="SSD"
-TARGET_TAG='webserver'
+TARGET_HTTPS_PROXY="https-proxy"
+HTTPS_FORWARDING_RULE_NAME="https-forwarding-rule"
+HTTPS_PROXY_NAME="https-proxy"
+BACKEND_SERVICE_NAME="backend-service"
+HTTP_PROXY_NAME="http-proxy"
+HTTP_FORWARDING_RULE_NAME="forwarding-rule"
 
-INSTANCE_GROUP_NAME="instance-group"
-INSTANCE_GROUP_ZONE="europe-west1-b"
-INSTANCE_TEMPLATE_NAME="vm-instance"
-INSTANCE_GROUP_SIZE=3
-BASE_INSTANCE_NAME="dotnet-group"
 
 # DNS config
 DNS_NAME="citizenpanel.net"
@@ -49,27 +62,19 @@ ZONE_NAME="citizenpanel-net"
 RECORD_BASE="citizenpanel.net"
 RECORD_WILDCARD="*.citizenpanel.net"
 DNS_ZONE_DESCRIPTION="Managed zone for $DNS_NAME"
-RECORD_SET="citizenpanel.site."
 TTL=300
 
+# Timeout to wait for SQL Database IP address (still used?)
 TIMEOUT=60
 
-# Load Balancer IP
+# Backend
+# Load Balancer IP name 
 LB_IP_NAME="lb-ip"
 
-CERT_MAP_NAME="citizenpanel-map"
-MAP_ENTRY_NAME="citizenpanel-entry"
-APEX_MAP_ENTRY_NAME="citizenpanel-apex-entry"
-
+# URL Map
 URL_MAP="url-map"
 
-TARGET_HTTPS_PROXY="https-proxy"
-HTTPS_FORWARDING_RULE_NAME="https-forwarding-rule"
-HTTPS_PROXY_NAME="https-proxy"
-BACKEND_SERVICE_NAME="backend-service"
-HTTP_PROXY_NAME="http-proxy"
-HTTP_FORWARDING_RULE_NAME="forwarding-rule"
-
+# Additional firewall rules (still necessary?)
 HTTP_FIREWALL_RULE="allow-http"
 HTTP_FIREWALL_RULE_DESCRIPTION="Allows HTTP traffic for the .NET web application."
 FIREWALL_SOURCE_RANGE=35.191.0.0/16,130.211.0.0/22

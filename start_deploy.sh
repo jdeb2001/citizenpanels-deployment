@@ -56,12 +56,10 @@ source ./initial_setup.sh
 source ./instance_setup.sh
 source ./networking.sh
 source ./redis.sh
-source ./teamname.sh
 
 main() {
   echo "Starting deployment..."
 
-  show_creators
 
   check_prerequisites
 
@@ -74,7 +72,6 @@ main() {
   setup_private_ip_peering
   create_redis_datastore
   extract_redis_info
-  store_redis_secret
   create_bucket
   create_database_instance
 

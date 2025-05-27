@@ -64,9 +64,6 @@ RECORD_WILDCARD="*.citizenpanel.net"
 DNS_ZONE_DESCRIPTION="Managed zone for $DNS_NAME"
 TTL=300
 
-# Timeout to wait for SQL Database IP address (still used?)
-TIMEOUT=60
-
 # Backend
 # Load Balancer IP name 
 LB_IP_NAME="lb-ip"
@@ -103,3 +100,7 @@ REDIS_AUTH_SECRET="redis-auth-secret"
 
 # Secret .env
 DOTENV_SECRET_NAME="dotenv"
+
+# Upgrade variables
+MAX_SURGE=3
+MAX_UNAVAILABLE=0

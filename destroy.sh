@@ -135,29 +135,25 @@ delete_database() {
 # Delete private IP peering
 delete_private_ip_peering() {
   echo "Deleting private service networking peering on network: $NETWORK..."
-  gcloud services vpc-peerings delete --service=servicenetworking.googleapis.com --network="$NETWORK" --quiet \
+  gcloud services vpc-peerings delete --service=$SERVICE --network="$NETWORK" --quiet \
   || echo "Skipping peering, not found."
 
-  echo "Deleting reserved peering range: google-managed-services-default..."
-  gcloud compute addresses delete "google-managed-services-default" --global --quiet \
+  echo "Deleting reserved peering range: $RANGE_NAME..."
+  gcloud compute addresses delete "$RANGE_NAME" --global --quiet \
   || echo "Skipping reserved range, not found."
 }
 
+# Delete database password secret
 delete_db_password_secret() {
   echo "Deleting Secret Manager secret $DB_PASSWORD_SECRET..."
   gcloud secrets delete "$DB_PASSWORD_SECRET" --quiet || echo "Skipping secret $DB_PASSWORD_SECRET"
 }
 
-delete_redis_secret() {
-  echo "Deleting Secret Manager secret: redis-auth-secret"
-  gcloud secrets delete "redis-auth-secret" --quiet \
-    || echo "Skipping secret"
-}
 
 delete_redis_instance() {
   echo "Deleting Redis instance: redis-instance..."
-  gcloud redis instances delete "redis-instance" \
-    --region=europe-west1 --quiet \
+  gcloud redis instances delete "$REDIS_INSTANCE_NAME" \
+    --region=$REGION --quiet \
     || echo "Skipping redis-instance, not found"
 }
 
@@ -191,7 +187,6 @@ delete_reserved_ip
 
 delete_database
 delete_db_password_secret
-delete_redis_secret
 delete_redis_instance
 delete_private_ip_peering
 delete_storage_bucket

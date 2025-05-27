@@ -3,6 +3,7 @@
 CUSTOM_DB_PASSWORD=""
 AUTO_GEN=true
 
+# Help functie met optionele parameters
 usage() {
   cat <<EOF
   Usage: $0 [-p PASSWORD] [-h]
@@ -101,14 +102,12 @@ main() {
   create_https_proxy
   configure_https_forwarding_rule
 
-
-  # call it for both base and wildcard:
   for NAME in "$RECORD_BASE" "$RECORD_WILDCARD"; do
     update_cloudflare_dns "${NAME}" "${LB_IP}"
   done
 
-  echo "Deployment completed! Certificate Manager might still be pending for a while until the certificate gets verified. This can take upwards of 20 minutes."
-  echo "View the website at https://citizenpanel.net"
+  echo "Certificate Manager might still be pending for a while until the certificate gets verified. This can take a couple minutes."
+  echo "Deployment complete!"
 }
 
 main

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Completely purge all record‐sets (except SOA & NS) so the zone can be torn down
+# Extra file voorzien voor het forceren van een verwijdering van DNS records in Cloud DNS
 source ./config.sh
 # Requires: jq installed on the machine running this script
 force_delete_dns_zone() {
@@ -28,7 +28,7 @@ force_delete_dns_zone() {
           --ttl="$ttl" \
           --zone="$ZONE_NAME" \
           --quiet \
-        || echo "    ❗ failed to queue removal of $rdata"
+        || echo "Failed to queue removal of $rdata"
       done
     done
 
@@ -39,7 +39,7 @@ force_delete_dns_zone() {
   echo "Deleting managed zone $ZONE_NAME…"
   gcloud dns managed-zones delete "$ZONE_NAME" --quiet \
     && echo "Zone $ZONE_NAME removed." \
-    || echo "❗ Could not delete zone $ZONE_NAME (still has records?)."
+    || echo "Could not delete zone $ZONE_NAME (still has records?)."
 }
 
   

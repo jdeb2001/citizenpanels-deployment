@@ -2,6 +2,7 @@
 
 # Maakt een database instantie aan op Google Cloud (nog niet de databank zelf)
 create_database_instance() {
+  # Eerst zeker zijn dat de ingelogde gebruiker de juiste permissions heeft om met Cloud SQL te werken
   echo "Binding correct policies for SQL"
   CURRENT_ACCOUNT="$(gcloud config get-value account)"
     gcloud projects add-iam-policy-binding $PROJECT_ID \
@@ -10,6 +11,8 @@ create_database_instance() {
         --quiet \
         --condition=None
 
+# Dan een controle om te zien of de database instantie al bestaat of niet
+# Zo niet, wordt een nieuwe database instantie aangemaakt
     if gcloud sql instances describe "$SQL_INSTANCE_NAME" \
       --project="$PROJECT_ID" \
       --region="$REGION" &>/dev/null; then
@@ -38,7 +41,7 @@ until SQL_IP=$(
   echo -n "."
   sleep 5
 done
-echo " done."   
+echo "Done."   
 echo "Cloud SQL private IP: $SQL_IP"
 }
 
@@ -82,6 +85,7 @@ create_db_password_secret() {
   DB_PASSWORD=$(gcloud secrets versions access latest --secret="burgerpanel-db-password")
 }
 
+# Functie voor een databank in de instantie te maken + de gebruiker die de .NET applicatie gebruikt om op de database te raken
 create_database_in_instance() {
   echo "Database: $DATABASE_NAME on $SQL_INSTANCE_NAME"
 
@@ -98,7 +102,7 @@ create_database_in_instance() {
     || handle_error "Error: failed to create database in SQL instance."
   fi
 
-
+  # Database gebruiker voor .NET applicatie
   if gcloud sql users list --instance="$SQL_INSTANCE_NAME" \
     --filter="name:$DB_USER_NAME" --format="value(name)" | grep -q .; then
       echo "SQL user $DB_USER_NAME already exists. Password will remain unchanged."

@@ -37,6 +37,7 @@ create_managed_instance_group() {
 
 # Autoscaling wordt dan op deze instance group ook geconfigureerd
 # Dit is het principe dat ervoor zal zorgen dat er enkel zo veel virtuele machines draaiende zijn als er maar nodig zijn
+# MAX_NUM_REPLICAS = het maximum aantal virtuele machines dat er tegelijkertijd kunnen draaien
 configure_autoscaling() {
     echo "Autoscaling for $INSTANCE_GROUP_NAME"
     

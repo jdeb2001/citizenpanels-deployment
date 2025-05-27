@@ -17,12 +17,14 @@ extract_redis_info() {
   $(gcloud redis instances describe $REDIS_INSTANCE_NAME \
       --region=$REGION \
       --format="value(host,port)")
-  # REDIS_HOST=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
-  #   --region=$REGION \
-  #   --format="get(host)") || handle_error "Failed to fetch Redis host"
-  # REDIS_PORT=$(gcloud redis instances describe $REDIS_INSTANCE_NAME \
-  #   --region=$REGION \
-  #   --format="get(port)") || handle_error "Failed to fetch Redis port"
+  
+  if [[ -z $REDIS_HOST ]]; then
+    handle_error "Error: Redis host is null"
+  fi
+
+  if [[ -z $REDIS_PORT ]]; then
+    handle_error "Error: Redis port is null"
+  fi
 
   REDIS_AUTH=$(gcloud redis instances get-auth-string $REDIS_INSTANCE_NAME \
     --region=$REGION \
@@ -30,21 +32,6 @@ extract_redis_info() {
   
   echo "Redis is ready at $REDIS_HOST:$REDIS_PORT"
 }
-
- # is deze functie eigenlijk nodig? want deze doet niet echt veel
-# store_redis_secret() {
-#   echo "---- Redis Auth Secret $REDIS_AUTH_SECRET ----"
-#   if ! gcloud secrets describe $REDIS_AUTH_SECRET &>/dev/null; then
-#     echo -n "$REDIS_AUTH" | \
-#       gcloud secrets create $REDIS_AUTH_SECRET \
-#         --data-file=- \
-#         --replication-policy="automatic" \
-#         --project="$PROJECT_ID" || handle_error "Failed to create secret $REDIS_AUTH_SECRET"
-#     echo "Created Secret Manager secret $REDIS_AUTH_SECRET"
-#   else
-#     echo "Secret Manager already has $REDIS_AUTH_SECRET, skipping"
-#   fi
-# }
 
 # Redis memorystore aanmaken
 create_redis_datastore() {

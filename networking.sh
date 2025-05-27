@@ -1,4 +1,5 @@
 #!/bin/bash
+# Functie om Virtual Private Cloud network op te stellen
 setup_private_ip_peering() {
     echo "Checking for existing VPC peering to $SERVICE on network $NETWORK…"
     existing_peering=$(gcloud services vpc-peerings list \

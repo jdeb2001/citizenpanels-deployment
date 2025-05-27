@@ -1,9 +1,11 @@
 #!/bin/bash
+
+# Functie om DNS A-records op Cloudflare te updaten met het IP adres van de Load Balancer
 update_cloudflare_dns() {
   local name=$1
   local ip=$2
 
-  # see if a record already exists
+
   local existing=$(curl -s -X GET "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records?type=A&name=${name}" \
     -H "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
     -H "Content-Type: application/json" \
@@ -26,6 +28,7 @@ update_cloudflare_dns() {
   fi
 }
 
+# Cloudflare DNS challenge: nodig om ons HTTPS certificaat succesvol te laten activeren op Google Cloud
 update_cloudflare_dns_challenge() {
   # 1. Retrieve the raw record (with trailing dots)
   local rec

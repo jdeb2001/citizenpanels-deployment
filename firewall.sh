@@ -16,6 +16,4 @@ configure_http_https_firewall_rule() {
         --description="${HTTP_FIREWALL_RULE_DESCRIPTION}" \
         --source-ranges=$FIREWALL_SOURCE_RANGE || handle_error "Failed to create firewall rule $HTTP_FIREWALL_RULE"
     fi
-
-    # eventueel health check nog op aparte poort maar lijkt me voldoende als enkel HTTP binnen het netwerk van google toegelaten wordt om hier ook ineens de health check op te doen?
 }

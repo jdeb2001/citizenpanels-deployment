@@ -13,7 +13,8 @@ create_health_check() {
     fi
 }
 
-# Named port
+# Named port: gemakkelijker om tegen andere functies te zeggen dat we de HTTP poort willen gebruiken
+# grotendeels optioneel, maar oogt iets mooier zo
 set_named_port() {
     echo "Configuring named ports on $INSTANCE_GROUP_NAME..."
     current=$(gcloud compute instance-groups managed describe "$INSTANCE_GROUP_NAME" \
@@ -66,7 +67,7 @@ create_backend() {
 }
 
 
-# HTTPS proxy
+# HTTPS proxy: behandelt de TLS handshake die gedaan wordt bij de verbinding naar het domein en presenteert het HTTPS certificaat
 create_https_proxy() {
     echo "HTTPS proxy: $HTTPS_PROXY_NAME"
      if gcloud compute target-https-proxies describe "$HTTPS_PROXY_NAME" \
@@ -82,7 +83,7 @@ create_https_proxy() {
   fi
 }
 
-# HTTPS forwarding rule
+# HTTPS forwarding rule: maakt onze applicatie beschikbaar op de HTTPS poort op de load balancer's IP adres
 configure_https_forwarding_rule() {
     echo "Creating HTTPS forwarding rule..."
     if gcloud compute forwarding-rules describe "$HTTPS_FORWARDING_RULE_NAME" \

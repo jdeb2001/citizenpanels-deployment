@@ -10,6 +10,7 @@ ensure_command() {
     fi
 }
 
+# Error handling functie: print gewoon de error en exit met exit code 1
 handle_error() {
     echo "Error: $1"
     exit 1

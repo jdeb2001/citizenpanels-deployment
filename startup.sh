@@ -1,14 +1,16 @@
 #!/bin/bash
 set -x
 
-# 0) set HOME variable as /root
+# HOME = root 
 export HOME=/root
 
+# Logging op VMs bij het opstarten gebeurd in deze file
 setup_internal_logging() {
     exec > /var/log/startup-script.log 2>&1
     echo "Startup script initiated at $(date)"
 }
 
+# Microsoft Package repository toegevoegd om de .NET runtime en .NET SDK te installeren
 add_microsoft_package_repo() {
     echo "Adding Microsoft package repository and installing the .NET runtime..."
     curl https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > microsoft.gpg
@@ -17,13 +19,14 @@ add_microsoft_package_repo() {
     echo "deb [arch=amd64] https://packages.microsoft.com/repos/microsoft-debian-bookworm-prod bookworm main" | sudo tee /etc/apt/sources.list.d/microsoft-prod.list
 }
 
-
+# Packages updaten en dependencies installeren
 update_packages() {
     echo "Updating packages and installing necessary tools..."
     sudo apt-get update
     sudo apt-get install -y apt-transport-https ca-certificates curl gnupg unzip git nodejs npm jq aspnetcore-runtime-8.0 dotnet-sdk-8.0
 }
 
+# Metadata ophalen
 retrieve_metadata() {
     echo "Retrieving deploy token and other metadata from the metadata service..."
     DEPLOY_USER=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/deploy-user)
@@ -37,13 +40,6 @@ retrieve_metadata() {
     REDIS_HOST=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-host)
     REDIS_PORT=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-port)
     REDIS_AUTH=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/redis-auth)
-    ACCESS_TOKEN=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
-    | jq -r .access_token)
-    PROJECT_ID=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)
-    CA_PEM=$(curl -s \
-  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-  "https://redis.googleapis.com/v1/projects/${PROJECT_ID}/locations/europe-west1/instances/redis-instance" \
-  | jq -r '.serverCaCerts[0].cert')
     echo "Ophalen van Cloud SQL IP adres uit metadata..."
     SQL_IP=$(curl -s -H "Metadata-Flavor: Google" \
         http://metadata.google.internal/computeMetadata/v1/instance/attributes/sql-ip)
@@ -62,6 +58,8 @@ retrieve_metadata() {
     
 }
 
+# Environment file schrijven dat de systemd service kan gebruiken om de applicatie op te starten met de juiste variabelen
+# De variabelen die in dit script gemaakt worden zijn niet beschikbaar buiten de context van dit startup script dus moeten we de nodige variabelen ergens wegschrijven
 write_env_file() {
     echo "Writing systemd environment variables"
     sudo mkdir -p /etc/ui-mvc
@@ -80,6 +78,7 @@ EOF
     sudo chmod 600 "$envfile"
 }
 
+# Clonen development repository GitLab
 clone_dev_repository() {
     echo "Cloning Git repository..."
     REPO_HTTPS_URL="https://${DEPLOY_USER}:${DEPLOY_TOKEN}@gitlab.com/kdg-ti/integratieproject-1/202425/11_noname-2/development.git"
@@ -87,12 +86,14 @@ clone_dev_repository() {
     git clone --branch "${GIT_BRANCH:-main}" "$REPO_HTTPS_URL" "$CLONE_DIR"
 }
 
+# Applicatie publishen
 build_application() {
     echo "Building the .NET application..."
     cd "$CLONE_DIR"
     dotnet publish --configuration Release
 }
 
+# Systemd service installeren
 install_systemd_service() {
     echo "Installing application systemd service..."
     local svc_user=ui-mvc

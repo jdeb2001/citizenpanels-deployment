@@ -16,11 +16,11 @@ create_ssl_certificate() {
 }
 
 # Aanmaken certificate map
+# Certificate map bevat eigenlijk een lijst van mogelijke hostnames waarvoor het certificaat geldig kan zijn
 create_certificate_map() {
   echo "Creating Certificate Map $CERT_MAP_NAME…"
   if ! gcloud certificate-manager maps describe "$CERT_MAP_NAME" \
        --location=global &>/dev/null; then
-
     gcloud certificate-manager maps create "$CERT_MAP_NAME" \
       --location=global \
       || handle_error "Failed to create Certificate Map $CERT_MAP_NAME"
@@ -34,7 +34,8 @@ create_certificate_map_entry() {
   echo "Creating Map Entry $MAP_ENTRY_NAME in $CERT_MAP_NAME…"
   if ! gcloud certificate-manager maps entries describe "$MAP_ENTRY_NAME" \
        --map="$CERT_MAP_NAME" --location=global &>/dev/null; then
-
+  # Wildcard entry: oorspronkelijk onderdeel van multi-tenancy implementatie
+  # We hebben uiteindelijk besloten om dit niet uit te werken maar ik heb deze erin gelaten om aan te tonen dat ik er toch even mee bezig geweest ben 
     gcloud certificate-manager maps entries create "$MAP_ENTRY_NAME" \
       --map="$CERT_MAP_NAME" \
       --location=global \

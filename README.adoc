@@ -3,9 +3,9 @@
 :toclevels: 2
 :sectnum:
 
-== Team 11: NoName – Deployment repository
-
-**Naam:** Jules Debbaut
+== Deployment documentatie
+=== Naam: Jules Debbaut
+=== Team: 11 -- NoName 
 
 Deze repository bevat alles wat nodig is om onze ASP.NET-applicatie voor Integratieproject 1 naar Google Cloud te deployen. Dit script draait onder een Debian-based omgeving (Ubuntu, …).
 
@@ -38,7 +38,11 @@ Om de applicatie te deployen:
 ----
 
 Het script:
+
+
 * Controleert of het GCP-project bestaat; zo niet, maakt het een nieuw project en koppelt de billing account.
+
+
 * Voegt bij een bestaand project de billing account toe.
 * Installeert, indien nodig, Google Cloud CLI, `curl`, `jq`, etc.
 * Creëert privé-IP-adressen, zet VPC op, configureert firewall en load-balancer.
@@ -61,13 +65,14 @@ Verwijdert alle resources in het opgegeven project:
 === Startup script voor VM-instances (`startup.sh`)
 
 Wordt automatisch uitgevoerd op de Compute Engine VM’s en zorgt voor:
+
+
 * Initialisaties
-* IP-table forwarding
 * Ophalen van keys
 * Bouwen van de applicatie
-* Aanmaken van een `systemd`-service
+* Aanmaken van een `systemd`-service die op het systeem geinstalleerd wordt en ineens ook begint met draaien.
 
-Niet lokaal uitvoeren.
+
 
 === Upgrade script (`upgrade.sh`)
 
@@ -78,6 +83,8 @@ Voor een nieuwe versie uit GitLab:
 ----
 
 Dit script:
+
+
 * Maakt een nieuwe instance template voor de opgegeven branch.
 * Vervangt instances één voor één in de managed instance group.
 
@@ -87,101 +94,101 @@ Pas hier je GCP- en resource-instellingen aan.
 
 === Project settings
 
-* `PROJECT_ID`:: Unieke ID voor je GCP-project.
-* `PROJECT_NAME`:: Displaynaam in de Console.
-* `BILLING_ACCOUNT_ID`:: Billing account ID.
-* `ORGANIZATION_ID`:: (Optioneel) Organisatie-ID.
-* `ZONE`:: Bijvoorbeeld `europe-west1-b`.
-* `REGION`:: Bijvoorbeeld `europe-west1`.
-* `CURRENT_ACCOUNT`:: Huidige gcloud-user (`gcloud auth list`).
+* `PROJECT_ID`: Unieke ID voor je GCP-project.
+* `PROJECT_NAME`: Displaynaam in de Console.
+* `BILLING_ACCOUNT_ID`: Billing account ID.
+* `ORGANIZATION_ID`: (Optioneel) Organisatie-ID.
+* `ZONE`: Bijvoorbeeld `europe-west1-b`.
+* `REGION`: Bijvoorbeeld `europe-west1`.
+* `CURRENT_ACCOUNT`: Huidige gcloud-user (`gcloud auth list`).
 
 === Compute Engine
 
-* `VM_NAME`:: Basisnaam voor je VM-instanties.
-* `MACHINE_TYPE`:: Bijvoorbeeld `e2-medium`.
-* `IMAGE_TYPE`:: OS-image family (bv. `debian-12`).
-* `IMAGE_PROJECT`:: Project voor het image (bv. `debian-cloud`).
-* `INSTANCE_GROUP_NAME`:: Naam van de managed instance group.
-* `INSTANCE_TEMPLATE_NAME`:: Naam van de instance template.
-* `INSTANCE_GROUP_SIZE`:: Maximale group size.
-* `BASE_INSTANCE_NAME`:: Prefix voor elke VM.
-* `TARGET_TAG`:: Netwerk-tag voor firewall/load-balancer.
+* `VM_NAME`: Basisnaam voor je VM-instanties.
+* `MACHINE_TYPE`: Bijvoorbeeld `e2-medium`.
+* `IMAGE_TYPE`: OS-image family (bv. `debian-12`).
+* `IMAGE_PROJECT`: Project voor het image (bv. `debian-cloud`).
+* `INSTANCE_GROUP_NAME`: Naam van de managed instance group.
+* `INSTANCE_TEMPLATE_NAME`: Naam van de instance template.
+* `INSTANCE_GROUP_SIZE`: Maximale group size.
+* `BASE_INSTANCE_NAME`: Prefix voor elke VM.
+* `TARGET_TAG`: Netwerk-tag voor firewall/load-balancer.
 
 === Virtual Private Cloud
 
-* `NETWORK`:: VPC-naam.
-* `SERVICE`:: Google-networking service tag.
-* `RANGE_NAME`:: Subnetnaam.
-* `CIDR`:: IP-range/subnet (bv. `10.0.0.0/16`).
+* `NETWORK`: VPC-naam.
+* `SERVICE`: Google-networking service tag.
+* `RANGE_NAME`: Subnetnaam.
+* `CIDR`: IP-range/subnet (bv. `10.0.0.0/16`).
 
 === Health Check
 
-* `HEALTH_CHECK_NAME`:: HTTP/HTTPS health check naam.
+* `HEALTH_CHECK_NAME`: HTTP/HTTPS health check naam.
 
 === Cloud SQL (DB)
 
-* `SQL_INSTANCE_NAME`:: Cloud SQL-instance.
-* `DATABASE_NAME`:: Naam van de Postgres-database.
-* `DB_TIER`:: Machine-tier (bv. `db-f1-micro`).
-* `DB_VERSION`:: Bijvoorbeeld `POSTGRES_16`.
-* `DB_EDITION`:: `ENTERPRISE` of `ENTERPRISE_PLUS`.
-* `DB_USER_NAME`:: DB-username voor de app.
-* `DB_PASSWORD_SECRET`:: Secret Manager key voor het wachtwoord.
-* `DB_AVAILABILITY_TYPE`:: `REGIONAL` of `ZONAL`.
+* `SQL_INSTANCE_NAME`: Cloud SQL-instance.
+* `DATABASE_NAME`: Naam van de Postgres-database.
+* `DB_TIER`: Machine-tier (bv. `db-f1-micro`).
+* `DB_VERSION`: Bijvoorbeeld `POSTGRES_16`.
+* `DB_EDITION`: `ENTERPRISE` of `ENTERPRISE_PLUS`.
+* `DB_USER_NAME`: DB-gebruikersnaam voor de app.
+* `DB_PASSWORD_SECRET`: Secret Manager key voor het wachtwoord.
+* `DB_AVAILABILITY_TYPE`: `REGIONAL` of `ZONAL`.
 
 === HTTPS configuratie
 
-* `CERTIFICATE_NAME`:: SSL-certificaat naam.
-* `CERT_MAP_NAME`:: Certificate map naam.
-* `MAP_ENTRY_NAME`:: Entry voor apex-domein.
-* `APEX_MAP_ENTRY_NAME`:: Entry voor root-domein.
-* `TARGET_HTTPS_PROXY`:: HTTPS proxy naam.
-* `HTTPS_FORWARDING_RULE_NAME`:: Global forwarding rule.
-* `HTTPS_PROXY_NAME`:: Alias proxy naam.
-* `BACKEND_SERVICE_NAME`:: Backend service naam.
+* `CERTIFICATE_NAME`: SSL-certificaat naam.
+* `CERT_MAP_NAME`: Certificate map naam.
+* `MAP_ENTRY_NAME`: Entry voor apex-domein.
+* `APEX_MAP_ENTRY_NAME`: Entry voor root-domein.
+* `TARGET_HTTPS_PROXY`: HTTPS proxy naam.
+* `HTTPS_FORWARDING_RULE_NAME`: Global forwarding rule.
+* `HTTPS_PROXY_NAME`: Alias proxy naam.
+* `BACKEND_SERVICE_NAME`: Backend service naam.
 
 === DNS (Cloud DNS)
 
-* `DNS_NAME`:: Domeinnaam (bv. `example.com.`).
-* `DNS_AUTH_NAME`:: Authoritative NS-record.
-* `ZONE_NAME`:: Interne DNS-zone.
-* `RECORD_BASE`:: Basis A-record (bv. `@`).
-* `RECORD_WILDCARD`:: Wildcard-record (bv. `*`).
-* `DNS_ZONE_DESCRIPTION`:: Korte omschrijving.
-* `TTL`:: TTL in seconden (bv. `300`).
+* `DNS_NAME`: Domeinnaam (bv. `example.com.`).
+* `DNS_AUTH_NAME`: Authoritative NS-record.
+* `ZONE_NAME`: Interne DNS-zone.
+* `RECORD_BASE`: Basis A-record (bv. `@`).
+* `RECORD_WILDCARD`: Wildcard-record (bv. `*`).
+* `DNS_ZONE_DESCRIPTION`: Korte omschrijving over de DNS-zone.
+* `TTL`: TTL in seconden (bv. `300`).
 
 === Backend & Firewall
 
-* `LB_IP_NAME`:: Load Balancer IP-naam.
-* `URL_MAP`:: URL routing map.
-* `HTTP_FIREWALL_RULE`:: Firewall regel naam.
-* `HTTP_FIREWALL_RULE_DESCRIPTION`:: Omschrijving.
-* `FIREWALL_SOURCE_RANGE`:: Toegestane IP-ranges (bv. `0.0.0.0/0`).
-* `MAX_NUM_REPLICAS`:: Maximum instances bij autoscaling.
-* `MAX_SURGE`:: Max. surge bij rolling update.
-* `MAX_UNAVAILABLE`:: Max. unavailable tijdens update.
+* `LB_IP_NAME`: Load Balancer IP-naam.
+* `URL_MAP`: URL routing map.
+* `HTTP_FIREWALL_RULE`: Firewall regel naam.
+* `HTTP_FIREWALL_RULE_DESCRIPTION`: Omschrijving van de firewall regel.
+* `FIREWALL_SOURCE_RANGE`: Toegestane IP-ranges (bv. `0.0.0.0/0`).
+* `MAX_NUM_REPLICAS`: Maximum instanties bij autoscaling.
+* `MAX_SURGE`: Max. surge bij rolling update.
+* `MAX_UNAVAILABLE`: Max. unavailable tijdens update.
 
 === Branch
 
-* `GIT_BRANCH`:: Standaard branch (bv. `main`).
+* `GIT_BRANCH`: Standaard branch (bv. `main`).
 
 === Bucket configuratie
 
-* `BUCKET_LOCATION`:: Regio voor Storage Bucket.
-* `BUCKET_NAME`:: Unieke bucket-naam.
-* `SERVICE_ACCOUNT_NAME`:: Service account naam.
-* `SERVICE_ACCOUNT_EMAIL`:: SA e-mail.
+* `BUCKET_LOCATION`: Regio voor Storage Bucket.
+* `BUCKET_NAME`: Unieke bucket-naam.
+* `SERVICE_ACCOUNT_NAME`: Service account naam die gebruikt wordt voor de Storage Bucket.
+* `SERVICE_ACCOUNT_EMAIL`: Service Account e-mail.
 
 === Redis Memorystore
 
-* `REDIS_INSTANCE_NAME`:: Redis instance naam.
-* `REDIS_TIER`:: `BASIC` of `STANDARD_HA`.
-* `REDIS_SIZE`:: Geheugengrootte (GB).
-* `REDIS_VERSION`:: Bijvoorbeeld `REDIS_6_X`.
-* `REDIS_CONNECT_MODE`:: `DIRECT_PEERING` of `PRIVATE_SERVICE_ACCESS`.
-* `REDIS_DISPLAY_NAME`:: Leesbare naam.
-* `REDIS_AUTH_SECRET`:: Secret Manager key voor wachtwoord.
+* `REDIS_INSTANCE_NAME`: Redis instantie naam.
+* `REDIS_TIER`: `BASIC` of `STANDARD_HA`.
+* `REDIS_SIZE`: Geheugengrootte (GB).
+* `REDIS_VERSION`: Bijvoorbeeld `REDIS_7_X`.
+* `REDIS_CONNECT_MODE`: `DIRECT_PEERING` of `PRIVATE_SERVICE_ACCESS`.
+* `REDIS_DISPLAY_NAME`: Leesbare naam.
+* `REDIS_AUTH_SECRET`: Secret Manager key voor wachtwoord.
 
 === Overige
 
-* `DOTENV_SECRET_NAME`:: Secret Manager key voor `.env`.
+* `DOTENV_SECRET_NAME`: Secret Manager key voor `.env`.

@@ -82,11 +82,22 @@ Voor een nieuwe versie uit GitLab:
 ./upgrade.sh {BRANCH_NAAM}
 ----
 
+
 Dit script:
 
 
 * Maakt een nieuwe instance template voor de opgegeven branch.
 * Vervangt instances één voor één in de managed instance group.
+
+=== Force Delete Google Cloud DNS Zone
+
+Indien u wenst de DNS zone volledig uit uw project te verwijderen, kan u gebruik maken van **force_delete_dns.sh**. Deze verwijdert alle records uit de Google Cloud DNS zone en verwijdert de zone ook volledig.
+
+[source,shell]
+----
+./force_delete_dns.sh
+----
+
 
 == Eigen configuratie (`config.sh`)
 

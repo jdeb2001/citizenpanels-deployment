@@ -54,6 +54,14 @@ Indien u de applicatie wilt upgraden naar de nieuwst beschikbare versie die op G
 
 Dit script zal de huidige instance-group verwijzen naar de nieuwe template die gemaakt wordt door onze branch te selecteren, daarna zullen de virtuele machines 1 voor 1 vervangen worden door nieuwe virtuele machines vanuit de nieuwe instance template. 
 
+## Force Delete Google Cloud DNS Zone
+
+Indien u wenst de DNS zone volledig uit uw project te verwijderen, kan u gebruik maken van **force_delete_dns.sh**. Deze verwijdert alle records uit de Google Cloud DNS zone en verwijdert de zone ook volledig.
+
+```
+./force_delete_dns.sh
+```
+
 # Eigen configuratie
 Configuratie van zaken die op Google Cloud zelf gemaakt worden, kan je zelf aanpassen in config.sh. Hieronder een overview van al de verschillende variabelen en waarvoor ze nodig zijn:
 

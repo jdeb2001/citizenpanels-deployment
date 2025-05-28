@@ -70,7 +70,7 @@ Configuratie van zaken die op Google Cloud zelf gemaakt worden, kan je zelf aanp
 **VM_NAME**: Basisnaam voor VM-instanties.
 **MACHINE_TYPE**: Het type van VMs dat u wilt draaien, standaard heb ik hier gekozen voor e2-medium.
 **IMAGE_TYPE**: Het besturingssysteem image op Google Cloud dat we gaan gebruiken om op de VMs te draaien. Ik heb hier voor Debian 12 gekozen. Indien u deze wilt veranderen, moet u zien dat het besturingssysteem dat u gebruikt gebaseerd is op Debian.
-**IMAGE_PROJECT**:
+**IMAGE_PROJECT**: Project waaruit deze image komt.
 **INSTANCE_GROUP_NAME**: De naam van de Instance Group, dat is de alomgevende naam van de VMs die je opdraait binnen een groep.
 **INSTANCE_TEMPLATE_NAME**: De naam van de template die de Instance Group binnenlaadt om zich te configureren. Hierbij gebruiken we de Metadata Service om verschillende zaken aan te geven die van belang zijn bij het deployen van onze applicatie. Ook zal er gebruik gemaakt worden van deze template door de autoscaler, wanneer deze nieuwe VMs opstart.
 **INSTANCE_GROUP_SIZE**: De maximum grootte van de Instance Group.

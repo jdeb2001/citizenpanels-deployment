@@ -14,7 +14,6 @@ VM_NAME='dotnet-vm'
 MACHINE_TYPE='e2-medium'
 IMAGE_TYPE='debian-12'
 IMAGE_PROJECT='debian-cloud'
-SQL_INSTANCE_NAME='dotnet-postgres'
 INSTANCE_GROUP_NAME="instance-group"
 INSTANCE_GROUP_ZONE="europe-west1-b"
 INSTANCE_TEMPLATE_NAME="vm-instance"
@@ -32,6 +31,7 @@ CIDR="10.10.0.0/16"
 HEALTH_CHECK_NAME="lb-check"
 
 # DB Config
+SQL_INSTANCE_NAME='dotnet-postgres'
 DATABASE_NAME='BurgerPanels'
 DB_TIER="db-f1-micro"
 DB_VERSION=POSTGRES_16
@@ -45,14 +45,10 @@ CERTIFICATE_NAME="citizenpanel-cert"
 CERT_MAP_NAME="citizenpanel-map"
 MAP_ENTRY_NAME="citizenpanel-entry"
 APEX_MAP_ENTRY_NAME="citizenpanel-apex-entry"
-ADDRESS="citizenpanel.site"
-STORAGE_TYPE="SSD"
 TARGET_HTTPS_PROXY="https-proxy"
 HTTPS_FORWARDING_RULE_NAME="https-forwarding-rule"
 HTTPS_PROXY_NAME="https-proxy"
 BACKEND_SERVICE_NAME="backend-service"
-HTTP_PROXY_NAME="http-proxy"
-HTTP_FORWARDING_RULE_NAME="forwarding-rule"
 
 
 # DNS config
